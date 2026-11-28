@@ -32,13 +32,30 @@ const SettingsPage = ({ onShowShortcuts }) => {
     window.addEventListener('spotizer-installable', f);
     return () => window.removeEventListener('spotizer-installable', f);
   }, []);
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(ua);
+  const [showHow, setShowHow] = useState(false);
   const install = async () => {
-    const p = window.__installPrompt; if (!p) return;
-    p.prompt(); try { await p.userChoice; } catch (e) { /* ignore */ }
+    const p = window.__installPrompt;
+    if (!p) { setShowHow(true); return; }
+    p.prompt();
+    try {
+      const r = await p.userChoice;
+      toast(r.outcome === 'accepted' ? 'Spotizer s\'installe…' : 'Installation annulée', r.outcome === 'accepted' ? '📲' : 'ℹ️');
+    } catch (e) { /* ignore */ }
     window.__installPrompt = null; setInstallable(false);
   };
+  const protect = async () => {
+    const r = await off.requestPersist();
+    if (r === 'granted') toast('Stockage protégé : tes téléchargements ne seront pas effacés', '🔒');
+    else if (r === 'denied') toast('Refusé par le navigateur — il l\'accorde plus facilement quand l\'appli est installée ou ajoutée aux favoris', '🔓');
+    else toast('Ton navigateur ne gère pas cette protection', '⚠️');
+  };
 
-  const overlayUrl = `${window.location.origin}${window.location.pathname}?overlay=1`;
+  const hex = (c) => String(c || '').replace('#', '');
+  const overlayUrl = `${window.location.origin}${window.location.pathname}?overlay=1&p=${hex(currentTheme.primary)}&s=${hex(currentTheme.secondary)}&a=${hex(currentTheme.accent)}`;
 
   const handleImport = (e) => {
     const file = e.target.files[0];
@@ -138,16 +155,29 @@ const SettingsPage = ({ onShowShortcuts }) => {
             <strong>Stockage protégé</strong>
             <small>Demande au navigateur de ne pas effacer tes téléchargements</small>
           </span>
-          <button className="btn btn-secondary" disabled={!off.supported}
-            onClick={async () => { await off.requestPersist(); toast('Demande envoyée au navigateur', '🔒'); }}>🔒 Protéger</button>
+          <button className="btn btn-secondary" disabled={!off.supported || off.persisted} onClick={protect}>
+            {off.persisted ? '🔒 Protégé ✓' : '🔒 Protéger'}
+          </button>
         </div>
         <div className="setting-row">
           <span className="setting-text">
             <strong>Installer Spotizer</strong>
-            <small>{installable ? 'Ajoute l\'appli à ton écran d\'accueil, elle marche aussi hors-ligne' : 'Déjà installée, ou propose-le via le menu de ton navigateur (« Ajouter à l\'écran d\'accueil »)'}</small>
+            <small>{standalone ? 'Spotizer est déjà installée sur cet appareil ✓' : installable ? 'Ajoute l\'appli à ton écran d\'accueil, elle marche aussi hors-ligne' : 'Clique pour voir comment l\'installer sur cet appareil'}</small>
           </span>
-          <button className="btn btn-secondary" disabled={!installable} onClick={install}>📲 Installer</button>
+          <button className="btn btn-secondary" disabled={standalone} onClick={install}>{standalone ? '✓ Installée' : '📲 Installer'}</button>
         </div>
+        {showHow && !standalone && (
+          <div className="install-help">
+            {isIOS ? (
+              <ol><li>Ouvre Spotizer dans <b>Safari</b></li><li>Touche le bouton <b>Partager</b> ⬆️</li><li>Choisis <b>« Sur l'écran d'accueil »</b></li></ol>
+            ) : isAndroid ? (
+              <ol><li>Ouvre Spotizer dans <b>Chrome</b></li><li>Touche le menu <b>⋮</b></li><li>Choisis <b>« Installer l'application »</b> (ou « Ajouter à l'écran d'accueil »)</li></ol>
+            ) : (
+              <ol><li>Dans <b>Chrome</b> ou <b>Edge</b>, clique sur l'icône d'installation ⊕ à droite de la barre d'adresse</li><li>Ou menu ⋮ → <b>« Installer Spotizer »</b></li></ol>
+            )}
+            <small>L'installation demande une adresse <b>HTTPS</b> (ou localhost). Une fois installée, Spotizer s'ouvre comme une vraie appli, plein écran, et marche hors-ligne pour les titres téléchargés.</small>
+          </div>
+        )}
       </div>
 
       <div className="settings-section">
@@ -156,7 +186,7 @@ const SettingsPage = ({ onShowShortcuts }) => {
           <span className="setting-text">
             <strong>Overlay « Now Playing » pour OBS</strong>
             <small>
-              Dans OBS : ajoute une source « Navigateur » avec cette adresse (fond transparent). Garde Spotizer ouvert
+              Dans OBS : ajoute une source « Navigateur » (taille conseillée 700 × 160, fond transparent, couleurs du thème incluses) avec cette adresse (fond transparent). Garde Spotizer ouvert
               dans un dock navigateur OBS ou dans le même navigateur pour que le titre se mette à jour.
             </small>
           </span>

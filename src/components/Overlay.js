@@ -1,12 +1,47 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadJSON } from '../utils_storage';
 import { formatClock } from '../utils';
 
+const DEFAULT_THEME = { primary: '#571249', secondary: '#9917f0', accent: '#a855f7' };
+const HEX = /^#?[0-9a-fA-F]{6}$/;
+const fromUrl = () => {
+  const q = new URLSearchParams(window.location.search);
+  const c = (k) => { const v = q.get(k); return v && HEX.test(v) ? `#${v.replace('#', '')}` : null; };
+  const t = { primary: c('p'), secondary: c('s'), accent: c('a') };
+  return t.primary || t.secondary ? { ...DEFAULT_THEME, ...Object.fromEntries(Object.entries(t).filter(([, v]) => v)) } : null;
+};
+
+// Texte qui défile (aller-retour) uniquement s'il est trop long : la taille de l'overlay ne change jamais
+const Marquee = ({ text, className }) => {
+  const box = useRef(null);
+  const inner = useRef(null);
+  const [shift, setShift] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => {
+      if (!box.current || !inner.current) return;
+      setShift(Math.max(0, Math.ceil(inner.current.scrollWidth - box.current.clientWidth)));
+    };
+    measure();
+    const t = setTimeout(measure, 300);
+    return () => clearTimeout(t);
+  }, [text]);
+  return (
+    <div ref={box} className={`ov-marq ${className || ''}`}>
+      <span ref={inner} key={text}
+        style={shift ? { '--shift': `-${shift}px`, animation: `ovmarq ${Math.max(6, shift / 28 + 4)}s ease-in-out infinite alternate` } : undefined}>
+        {text}
+      </span>
+    </div>
+  );
+};
+
 // Overlay « Now Playing » pour OBS : ouvrir l'application avec ?overlay=1
 // Reçoit les infos de la fenêtre principale via BroadcastChannel (temps réel) et localStorage (état initial).
+// Les couleurs suivent le thème choisi dans Spotizer (ou ?p=&s=&a= dans l'adresse).
 const Overlay = () => {
   const [np, setNp] = useState(() => loadJSON('spotizer-now-playing', null));
   const [time, setTime] = useState({ currentTime: 0, duration: np?.duration || 0 });
+  const urlTheme = useRef(fromUrl());
 
   useEffect(() => {
     document.title = 'Spotizer — Overlay';
@@ -36,41 +71,41 @@ const Overlay = () => {
     };
   }, []);
 
+  const theme = np?.theme || urlTheme.current || DEFAULT_THEME;
   const visible = !!np && np.isPlaying;
   const pct = time.duration ? Math.min(100, (time.currentTime / time.duration) * 100) : 0;
 
   return (
-    <div className={`overlay-root ${visible ? 'show' : ''}`}>
+    <div className={`ov-root ${visible ? 'show' : ''}`}
+      style={{ '--p': theme.primary, '--s': theme.secondary, '--a': theme.accent }}>
       <style>{`
         html, body, #root { background: transparent !important; margin: 0; overflow: hidden; }
-        .overlay-root { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; padding: 20px; }
-        .overlay-card {
-          display: inline-flex; align-items: center; gap: 16px; max-width: 520px;
-          padding: 14px 20px 14px 14px; border-radius: 18px; color: #fff;
-          background: linear-gradient(135deg, rgba(87,18,73,.92), rgba(153,23,240,.92));
-          box-shadow: 0 10px 30px rgba(0,0,0,.45);
-          transform: translateX(-120%); opacity: 0;
-          transition: transform .6s cubic-bezier(.2,.9,.2,1), opacity .6s ease;
+        .ov-root { font-family: 'Segoe UI', -apple-system, Roboto, sans-serif; padding: 16px; box-sizing: border-box; }
+        .ov-card {
+          display: flex; align-items: center; gap: 22px; width: 680px; height: 128px; box-sizing: border-box; color: #fff;
+          transform: translateY(14px); opacity: 0; transition: transform .6s cubic-bezier(.2,.9,.2,1), opacity .5s ease;
         }
-        .overlay-root.show .overlay-card { transform: translateX(0); opacity: 1; }
-        .overlay-card img { width: 76px; height: 76px; border-radius: 12px; object-fit: cover; flex: none; }
-        .overlay-info { min-width: 0; }
-        .overlay-label { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
-        .overlay-title { font-size: 22px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
-        .overlay-artist { font-size: 15px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
-        .overlay-bar { margin-top: 8px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; }
-        .overlay-bar > div { height: 100%; background: #fff; border-radius: 3px; transition: width .4s linear; }
-        .overlay-time { margin-top: 4px; font-size: 11px; opacity: .7; display: flex; justify-content: space-between; }
+        .ov-root.show .ov-card { transform: none; opacity: 1; }
+        .ov-cover { width: 116px; height: 116px; flex: none; border-radius: 12px; object-fit: cover; border: 3px solid var(--s);
+          box-shadow: 0 0 18px color-mix(in srgb, var(--s) 55%, transparent), 0 6px 18px rgba(0,0,0,.5); background: rgba(0,0,0,.3); }
+        .ov-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+        .ov-marq { overflow: hidden; white-space: nowrap; max-width: 100%; }
+        .ov-marq > span { display: inline-block; }
+        .ov-title { font-size: 28px; font-weight: 800; line-height: 1.2; text-shadow: 0 2px 8px rgba(0,0,0,.75); }
+        .ov-artist { font-size: 19px; font-weight: 600; color: #d6cfe0; text-shadow: 0 2px 6px rgba(0,0,0,.75); margin-top: 1px; }
+        .ov-bar { margin-top: 12px; height: 9px; border-radius: 6px; background: rgba(255,255,255,.28); overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.45); }
+        .ov-bar > div { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--p), var(--s)); box-shadow: 0 0 10px var(--s); transition: width .35s linear; }
+        .ov-time { margin-top: 5px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
+        @keyframes ovmarq { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--shift)); } }
       `}</style>
       {np && (
-        <div className="overlay-card">
-          <img src={np.cover} alt="" />
-          <div className="overlay-info">
-            <div className="overlay-label">🎵 En lecture</div>
-            <div className="overlay-title">{np.title}</div>
-            <div className="overlay-artist">{np.artist}</div>
-            <div className="overlay-bar"><div style={{ width: `${pct}%` }} /></div>
-            <div className="overlay-time"><span>{formatClock(time.currentTime)}</span><span>{formatClock(time.duration)}</span></div>
+        <div className="ov-card">
+          <img className="ov-cover" src={np.cover} alt="" />
+          <div className="ov-info">
+            <Marquee className="ov-title" text={np.title} />
+            <Marquee className="ov-artist" text={np.artist} />
+            <div className="ov-bar"><div style={{ width: `${pct}%` }} /></div>
+            <div className="ov-time"><span>{formatClock(time.currentTime)}</span><span>{formatClock(time.duration)}</span></div>
           </div>
         </div>
       )}

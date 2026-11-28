@@ -24,6 +24,7 @@ import HomePage from './components/HomePage';
 import DownloadsPage from './components/DownloadsPage';
 import BottomNav from './components/BottomNav';
 import BlindTest from './components/BlindTest';
+import DownloadButton from './components/DownloadButton';
 import { OfflineProvider, useOffline } from './contexts/OfflineContext';
 import { getBlobUrl } from './offline';
 import SearchPage from './components/SearchPage';
@@ -127,7 +128,7 @@ const musicDatabase = [
 { id: 6, title: "Black Betty", artist: "Ram Jam", album: "Le_Bisounours_", duration: "2:24", cover: "Musique/Images/font6.png", audioUrl: "Musique/Musique6.mp3", genre: "Rock" },
 { id: 76, title: "Hit The Road Jack", artist: "Ray Charles", album: "Le_Bisounours_", duration: "2:02", cover: "Musique/Images/font76.png", audioUrl: "Musique/Musique76.mp3", genre: "R&B" },
 { id: 125, title: "What About Me", artist: "Rex Orange County", album: "Le_Bisounours_", duration: "4:22", cover: "Musique/Images/font125.png", audioUrl: "Musique/Musique125.mp3", genre: "Pop" },
-{ id: 169, title: "Christmas Kids", artist: "Roar", album: "Le_Bisounours_", duration: "2:15", cover: "Musique/Images/font169.png", audioUrl: "Musique/Musique169.mp3", genre: "Indie Rock" },
+{ id: 169, title: "Christmas Kids", artist: "Roar", album: "Le_Bisounours_", duration: "2:55", cover: "Musique/Images/font169.png", audioUrl: "Musique/Musique169.mp3", genre: "Indie Rock" },
 { id: 15, title: "Malade", artist: "Roméo Elvis", album: "Le_Bisounours_", duration: "3:11", cover: "Musique/Images/font15.png", audioUrl: "Musique/Musique15.mp3", genre: "Rap" },
 { id: 80, title: "Overwhelmed", artist: "Royal & the Serpent", album: "Le_Bisounours_", duration: "3:26", cover: "Musique/Images/font80.png", audioUrl: "Musique/Musique80.mp3", genre: "Alternative" },
 { id: 162, title: "Unhappy", artist: "S0rrow", album: "Le_Bisounours_", duration: "1:38", cover: "Musique/Images/font162.png", audioUrl: "Musique/Musique162.mp3", genre: "Indie" },
@@ -621,6 +622,18 @@ if (!settings.autoDownloadLikes || !off.ready || !off.online || !off.supported) 
 const todo = likedIds.map((id) => musicDatabase.find((t) => t.id === id)).filter((t) => t && !off.downloaded[t.id]);
 if (todo.length) off.downloadMany(todo, { silent: true });
 }, [settings.autoDownloadLikes, likedIds, off.ready, off.online]);
+useEffect(() => {
+const root = document.documentElement;
+if (!currentTrack) { root.style.setProperty('--player-h', '0px'); return undefined; }
+const el = document.querySelector('.music-player');
+if (!el) return undefined;
+const upd = () => root.style.setProperty('--player-h', `${el.offsetHeight}px`);
+upd();
+let ro = null;
+if (window.ResizeObserver) { ro = new ResizeObserver(upd); ro.observe(el); }
+window.addEventListener('resize', upd);
+return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', upd); };
+}, [!!currentTrack]);
 const wasDownloaded = !!(currentTrack && off.downloaded[currentTrack.id]);
 useEffect(() => {
   if (!currentTrack || !wasDownloaded) return undefined;
@@ -740,10 +753,10 @@ useEffect(() => {
   return () => { if (npChannel.current) npChannel.current.close(); npChannel.current = null; };
 }, []);
 useEffect(() => {
-  const payload = currentTrack ? { title: currentTrack.title, artist: currentTrack.artist.trim(), cover: currentTrack.cover, isPlaying, duration: duration || 0 } : null;
+  const payload = currentTrack ? { title: currentTrack.title, artist: currentTrack.artist.trim(), cover: currentTrack.cover, isPlaying, duration: duration || 0, theme: { primary: currentTheme.primary, secondary: currentTheme.secondary, accent: currentTheme.accent } } : null;
   saveJSON('spotizer-now-playing', payload);
   try { if (npChannel.current) npChannel.current.postMessage({ type: 'np', payload: payload && { ...payload, currentTime: audioRef.current ? audioRef.current.currentTime : 0 } }); } catch (e) {}
-}, [currentTrack, isPlaying, duration]);
+}, [currentTrack, isPlaying, duration, currentTheme]);
 
 // Sauvegarde de la session (reprise au rechargement)
 stateRef.current = { currentTrack, currentQueue, isShuffleMode, isRepeatMode };
@@ -1156,7 +1169,7 @@ updatePlaylist(updatedPlaylist);
 };const themeStyle = {
 '--theme-primary': currentTheme.primary, '--theme-secondary': currentTheme.secondary, '--theme-accent': currentTheme.accent, '--theme-gradient': currentTheme.gradient
 };return (
-<div className={`App ${isDarkMode ? 'dark' : 'light'}${settings.compact ? ' compact' : ''}${settings.reduceMotion ? ' reduce-motion' : ''}${settings.oled ? ' oled' : ''}${settings.dynamicColor ? ' dyn' : ''}`} style={{ ...themeStyle, '--cover-rgb': coverRgb }}>
+<div className={`App ${isDarkMode ? 'dark' : 'light'}${settings.compact ? ' compact' : ''}${settings.reduceMotion ? ' reduce-motion' : ''}${settings.oled ? ' oled' : ''}${currentTrack ? ' has-player' : ''}${settings.dynamicColor ? ' dyn' : ''}`} style={{ ...themeStyle, '--cover-rgb': coverRgb }}>
 {currentTrack && (
 <audio
 ref={audioRef}
@@ -1745,6 +1758,7 @@ title="Ouvrir le lecteur plein écran (F)"
 <div className="player-track-artist">{currentTrack.artist}</div>
 </div>
 <HeartButton track={currentTrack} />
+<DownloadButton track={currentTrack} className="player-dl" />
 <button
 className="player-heart-btn"
 onClick={() => openAddToPlaylistModal(currentTrack)}

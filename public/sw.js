@@ -80,6 +80,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Fichiers versionnés de la build : cache d'abord
+  if (url.pathname.includes('/static/') && !/\.[0-9a-f]{8,}\.(js|css|png|jpg|svg|woff2?)$/i.test(url.pathname)) return; // dev : toujours le réseau
+
   if (url.pathname.includes('/static/')) {
     event.respondWith((async () => {
       const cache = await caches.open(STATIC);

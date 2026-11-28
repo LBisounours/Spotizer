@@ -135,12 +135,22 @@ export const OfflineProvider = ({ tracks, children }) => {
     refreshStorage();
   }, [cancelAll, refreshStorage]);
 
+  const [persisted, setPersisted] = useState(false);
+  useEffect(() => {
+    try { if (navigator.storage?.persisted) navigator.storage.persisted().then(setPersisted).catch(() => {}); } catch (e) { /* ignore */ }
+  }, []);
+  // Renvoie 'granted' | 'denied' | 'unsupported'
   const requestPersist = useCallback(async () => {
-    try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch (e) { /* ignore */ }
+    try {
+      if (!navigator.storage?.persist) return 'unsupported';
+      const ok = await navigator.storage.persist();
+      setPersisted(!!ok);
+      return ok ? 'granted' : 'denied';
+    } catch (e) { return 'unsupported'; }
   }, []);
 
   const value = useMemo(() => ({
-    supported, ready, online, downloaded, progress, storage,
+    supported, ready, online, downloaded, progress, storage, persisted,
     isDownloaded: (id) => !!downloaded[id],
     isDownloading: (id) => progress[id] !== undefined,
     canPlay: (t) => online || !!downloaded[t.id],
@@ -149,7 +159,7 @@ export const OfflineProvider = ({ tracks, children }) => {
     activeCount: Object.keys(progress).length,
     tracksById,
     download, downloadMany, cancel, cancelAll, remove, clearAll, requestPersist
-  }), [supported, ready, online, downloaded, progress, storage, tracksById, download, downloadMany, cancel, cancelAll, remove, clearAll, requestPersist]);
+  }), [supported, ready, online, downloaded, progress, storage, persisted, tracksById, download, downloadMany, cancel, cancelAll, remove, clearAll, requestPersist]);
 
   return <OfflineContext.Provider value={value}>{children}</OfflineContext.Provider>;
 };

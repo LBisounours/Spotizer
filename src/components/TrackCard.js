@@ -1,6 +1,7 @@
 import React from 'react';
 import { HeartButton, EqBars } from './Common';
 import { primaryArtist } from '../utils';
+import DownloadButton from './DownloadButton';
 
 const TrackCard = React.memo(({
   track, currentTrack, isPlaying, currentTheme,
@@ -30,6 +31,7 @@ const TrackCard = React.memo(({
         ➕
       </button>
       <HeartButton track={track} variant="overlay" />
+      <DownloadButton track={track} className="overlay" />
       <button
         className="add-to-queue-btn"
         onClick={(e) => { e.stopPropagation(); onAddToQueue(track); }}

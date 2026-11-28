@@ -12,8 +12,8 @@ const root = ReactDOM.createRoot(document.getElementById('root'));
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__installPrompt = e; window.dispatchEvent(new Event('spotizer-installable')); });
 root.render(<ErrorBoundary>{isOverlay ? <Overlay /> : <App />}</ErrorBoundary>);
 
-// Service worker : appli utilisable hors-ligne (build de production uniquement)
-if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production' && !isOverlay) {
+// Service worker : appli utilisable hors-ligne et installable (PWA)
+if ('serviceWorker' in navigator && !isOverlay) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register(`${process.env.PUBLIC_URL || '.'}/sw.js`).catch(() => {});
   });
