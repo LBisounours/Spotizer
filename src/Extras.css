@@ -384,3 +384,44 @@ select option,select optgroup{background:#1b1230;color:#fff}
 .playlist-actions{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px}
 .playlist-actions>*{margin-left:0!important;white-space:nowrap}
 .playlist-actions .playlist-sort{width:auto;min-width:120px}
+
+/* ===== v3.3 : grilles régulières, ombres, menu repliable ===== */
+.grid-cols-6{grid-template-columns:repeat(auto-fill,minmax(172px,1fr))!important;align-items:stretch}
+@media (max-width:768px){.grid-cols-6{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.grid>.card,.pl-card-wrap>.card{min-width:0}
+.grid .card-title,.grid .card-subtitle,.grid .card-info{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-card-wrap{display:flex}.pl-card-wrap>.card{flex:1}
+/* les ombres des cartes ne sont plus coupées par le défilement horizontal */
+.hscroll{padding:24px 20px 28px;margin:-24px -20px -16px;scroll-padding-left:20px}
+.card.is-current{outline-offset:-2px}
+.sidebar{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+.sidebar .playlists-section{flex:none;overflow:visible}
+.sidebar .playlist-list{max-height:none;overflow:visible}
+.sidebar .shortcuts-help-btn{margin-top:auto;flex:none}
+.sidebar>*{flex-shrink:0}
+.playlist-item.drop-target{outline:2px dashed var(--theme-accent,#a855f7);background:rgba(168,85,247,.25)!important}
+.sidebar-toggle{margin-right:8px;flex:none}
+@media (min-width:769px){
+  .sidebar{transition:width .25s ease,padding .25s ease,opacity .2s ease}
+  .App.sb-hidden .sidebar{width:0;padding-left:0;padding-right:0;opacity:0;pointer-events:none;border:0}
+}
+@media (max-width:768px){.sidebar-toggle{display:none}}
+*{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.28) transparent}
+*::-webkit-scrollbar{width:9px;height:9px}
+*::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:6px}
+*::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.4)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--theme-accent,#a855f7);outline-offset:2px}
+
+/* ===== Mobile : en-tête de playlist centré, boutons en grille ===== */
+@media (max-width:768px){
+  .playlist-info{align-items:center!important;text-align:center}
+  .playlist-details{width:100%;flex:none}
+  .playlist-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;width:100%}
+  .playlist-actions>*{width:100%;min-width:0;margin:0!important;justify-content:center}
+  .playlist-actions .playlist-sort{grid-column:1/-1}
+  .playlist-actions .playlist-view-toggle{grid-column:1/-1;justify-self:center;width:auto}
+  .playlist-actions .playlist-view-toggle .view-toggle{margin:0 auto}
+  .playlist-actions .btn{padding:12px 8px;font-size:14px}
+  .playlist-title-large{font-size:26px}
+  .drag-hint{display:none}
+}

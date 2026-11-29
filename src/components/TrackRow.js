@@ -3,6 +3,7 @@ import { HeartButton, EqBars } from './Common';
 import DownloadButton from './DownloadButton';
 import { primaryArtist } from '../utils';
 import { useMusic } from '../contexts/MusicContext';
+import { useOffline } from '../contexts/OfflineContext';
 
 // Ligne de titre réutilisable (collections, recherche...)
 const TrackRow = React.memo(({
@@ -11,9 +12,13 @@ const TrackRow = React.memo(({
 }) => {
   const { playStats } = useMusic();
   const plays = playStats[track.id] || 0;
+  const off = useOffline();
+  const unavailable = off && !off.canPlay(track);
   return (
   <div
-    className={`track-item ${isCurrent ? 'is-current' : ''}`}
+    className={`track-item ${isCurrent ? 'is-current' : ''}${unavailable ? ' unavailable' : ''}`}
+    draggable
+    onDragStart={(e) => { e.dataTransfer.setData('text/spotizer-track', String(track.id)); e.dataTransfer.effectAllowed = 'copy'; }}
     onClick={() => onPlay(track)}
     onContextMenu={onContextMenu ? (e) => { e.preventDefault(); onContextMenu(e, track); } : undefined}
     style={{ cursor: 'pointer', background: currentTheme.gradient }}

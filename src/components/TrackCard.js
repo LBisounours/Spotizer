@@ -2,21 +2,26 @@ import React from 'react';
 import { HeartButton, EqBars } from './Common';
 import { primaryArtist } from '../utils';
 import DownloadButton from './DownloadButton';
+import { useOffline } from '../contexts/OfflineContext';
 
 const TrackCard = React.memo(({
   track, currentTrack, isPlaying, currentTheme,
   onPlay, onAddToPlaylist, onAddToQueue, onContextMenu, onOpenArtist
 }) => {
   const isCurrent = currentTrack?.id === track.id;
+  const off = useOffline();
+  const unavailable = off && !off.canPlay(track);
   return (
     <div
-      className={`card ${isCurrent ? 'is-current' : ''}`}
+      className={`card ${isCurrent ? 'is-current' : ''}${unavailable ? ' unavailable' : ''}`}
+      draggable
+      onDragStart={(e) => { e.dataTransfer.setData('text/spotizer-track', String(track.id)); e.dataTransfer.effectAllowed = 'copy'; }}
       onClick={() => onPlay(track)}
       onContextMenu={onContextMenu ? (e) => { e.preventDefault(); onContextMenu(e, track); } : undefined}
       style={{
         background: currentTheme.gradient,
         cursor: 'pointer',
-        boxShadow: isCurrent && isPlaying ? `0 0 20px 10px ${currentTheme.primary}80` : 'none'
+        boxShadow: isCurrent && isPlaying ? `0 0 18px 4px ${currentTheme.primary}99` : 'none'
       }}
       title="Cliquer pour jouer • clic droit pour plus d'options"
     >

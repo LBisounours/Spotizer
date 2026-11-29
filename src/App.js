@@ -123,6 +123,7 @@ const musicDatabase = [
 { id: 49, title: "House of Memories", artist: "Panic! At The Disco", album: "Le_Bisounours_", duration: "3:29", cover: "Musique/Images/font49.png", audioUrl: "Musique/Musique49.mp3", genre: "Alternative Rock" },
 { id: 63, title: "God-Ish", artist: "PinocchioP", album: "Le_Bisounours_", duration: "3:24", cover: "Musique/Images/font63.png", audioUrl: "Musique/Musique63.mp3", genre: "J-Pop" },
 { id: 168, title: "Hey There Delilah", artist: "Plain White T's", album: "Le_Bisounours_", duration: "4:03", cover: "Musique/Images/font168.png", audioUrl: "Musique/Musique168.mp3", genre: "Folk rock" },
+{ id: 169, title: "Christmas Kids", artist: "Roar", album: "Le_Bisounours_", duration: "2:55", cover: "Musique/Images/font169.png", audioUrl: "Musique/Musique169.mp3", genre: "Indie Rock" },
 { id: 44, title: "Ceux qui rêvent", artist: "Pomme", album: "Le_Bisounours_", duration: "1:58", cover: "Musique/Images/font44.png", audioUrl: "Musique/Musique44.mp3", genre: "Pop Indé" },
 { id: 56, title: "Feed the Machine", artist: "Poor Man's Poison", album: "Le_Bisounours_", duration: "3:03", cover: "Musique/Images/font56.png", audioUrl: "Musique/Musique56.mp3", genre: "Folk" },
 { id: 67, title: "Give and Take", artist: "Poor Man's Poison", album: "Le_Bisounours_", duration: "3:17", cover: "Musique/Images/font67.png", audioUrl: "Musique/Musique67.mp3", genre: "Folk" },
@@ -130,7 +131,6 @@ const musicDatabase = [
 { id: 6, title: "Black Betty", artist: "Ram Jam", album: "Le_Bisounours_", duration: "2:24", cover: "Musique/Images/font6.png", audioUrl: "Musique/Musique6.mp3", genre: "Rock" },
 { id: 76, title: "Hit The Road Jack", artist: "Ray Charles", album: "Le_Bisounours_", duration: "2:02", cover: "Musique/Images/font76.png", audioUrl: "Musique/Musique76.mp3", genre: "R&B" },
 { id: 125, title: "What About Me", artist: "Rex Orange County", album: "Le_Bisounours_", duration: "4:22", cover: "Musique/Images/font125.png", audioUrl: "Musique/Musique125.mp3", genre: "Pop" },
-{ id: 169, title: "Christmas Kids", artist: "Roar", album: "Le_Bisounours_", duration: "2:55", cover: "Musique/Images/font169.png", audioUrl: "Musique/Musique169.mp3", genre: "Indie Rock" },
 { id: 15, title: "Malade", artist: "Roméo Elvis", album: "Le_Bisounours_", duration: "3:11", cover: "Musique/Images/font15.png", audioUrl: "Musique/Musique15.mp3", genre: "Rap" },
 { id: 80, title: "Overwhelmed", artist: "Royal & the Serpent", album: "Le_Bisounours_", duration: "3:26", cover: "Musique/Images/font80.png", audioUrl: "Musique/Musique80.mp3", genre: "Alternative" },
 { id: 162, title: "Unhappy", artist: "S0rrow", album: "Le_Bisounours_", duration: "1:38", cover: "Musique/Images/font162.png", audioUrl: "Musique/Musique162.mp3", genre: "Indie" },
@@ -391,7 +391,7 @@ function AppContent() {
 
 const { isDarkMode, currentTheme } = useTheme();
 const { addToHistory, addListeningTime, sleepTimerActive, sleepTimerRemaining, getRecommendations } = useMusic();
-const { settings, likedIds, isLiked, toggleLike, addRecentSearch } = useLibrary();
+const { settings, updateSetting, likedIds, isLiked, toggleLike, addRecentSearch } = useLibrary();
 const { toast } = useToast();
 const off = useOffline();
 const offRef = useRef(off); offRef.current = off;
@@ -636,6 +636,25 @@ if (window.ResizeObserver) { ro = new ResizeObserver(upd); ro.observe(el); }
 window.addEventListener('resize', upd);
 return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', upd); };
 }, [!!currentTrack]);
+useEffect(() => {
+const onKey = (e) => {
+if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyB') {
+e.preventDefault(); updateSetting('sidebarHidden', !settingsRef.current.sidebarHidden);
+}
+};
+window.addEventListener('keydown', onKey);
+return () => window.removeEventListener('keydown', onKey);
+}, [updateSetting]);
+useEffect(() => {
+const a = audioRef.current; if (!a) return;
+a.preservesPitch = true; a.mozPreservesPitch = true; a.webkitPreservesPitch = true;
+}, [playbackRate, currentTrack]);
+useEffect(() => {
+const meta = document.querySelector('meta[name="theme-color"]'); if (!meta) return;
+meta.setAttribute('content', currentTrack && settings.dynamicColor ? `rgb(${coverRgb})` : '#571249');
+}, [coverRgb, currentTrack, settings.dynamicColor]);
+const [dropPl, setDropPl] = useState(null);
+const swipeRef = useRef(0);
 const wasDownloaded = !!(currentTrack && off.downloaded[currentTrack.id]);
 useEffect(() => {
   if (!currentTrack || !wasDownloaded) return undefined;
@@ -1189,7 +1208,7 @@ updatePlaylist(updatedPlaylist);
 };const themeStyle = {
 '--theme-primary': currentTheme.primary, '--theme-secondary': currentTheme.secondary, '--theme-accent': currentTheme.accent, '--theme-gradient': currentTheme.gradient
 };return (
-<div className={`App ${isDarkMode ? 'dark' : 'light'}${settings.compact ? ' compact' : ''}${settings.reduceMotion ? ' reduce-motion' : ''}${settings.oled ? ' oled' : ''}${currentTrack ? ' has-player' : ''}${settings.dynamicColor ? ' dyn' : ''}`} style={{ ...themeStyle, '--cover-rgb': coverRgb }}>
+<div className={`App ${isDarkMode ? 'dark' : 'light'}${settings.compact ? ' compact' : ''}${settings.reduceMotion ? ' reduce-motion' : ''}${settings.oled ? ' oled' : ''}${currentTrack ? ' has-player' : ''}${settings.sidebarHidden ? ' sb-hidden' : ''}${settings.dynamicColor ? ' dyn' : ''}`} style={{ ...themeStyle, '--cover-rgb': coverRgb }}>
 {currentTrack && (
 <audio
 ref={audioRef}
@@ -1302,7 +1321,10 @@ title="Créer une playlist"
 {playlists.map(playlist => (
 <div key={playlist.id} className="playlist-item-container">
 <button
-className={`playlist-item ${selectedPlaylist?.id === playlist.id ? 'active' : ''}`}
+className={`playlist-item ${selectedPlaylist?.id === playlist.id ? 'active' : ''}${dropPl === playlist.id ? ' drop-target' : ''}`}
+onDragOver={(e) => { if (e.dataTransfer.types.includes('text/spotizer-track')) { e.preventDefault(); setDropPl(playlist.id); } }}
+onDragLeave={() => setDropPl((c) => (c === playlist.id ? null : c))}
+onDrop={(e) => { e.preventDefault(); setDropPl(null); const id = Number(e.dataTransfer.getData('text/spotizer-track')); const t = musicDatabase.find((x) => x.id === id); if (t) addTrackToPlaylist(playlist.id, t); }}
 onClick={() => openPlaylist(playlist)}
 title="Ouvrir la playlist"
 style={selectedPlaylist?.id === playlist.id ? { background: currentTheme.gradient } : {}}
@@ -1391,6 +1413,7 @@ title="Raccourcis clavier"
 {}
 <div className="top-bar">
 <div className="top-bar-content">
+<button className="top-bar-btn sidebar-toggle" onClick={() => updateSetting('sidebarHidden', !settings.sidebarHidden)} title="Afficher / masquer le menu (Ctrl+B)" aria-label="Afficher ou masquer le menu">{settings.sidebarHidden ? '☰' : '⟨'}</button>
 <div className="search-container">
 <span className="search-icon">🔍</span>
 <input
@@ -1664,7 +1687,7 @@ title="Écouter en mode aléatoire"
 🔀
 </button><h3 className="card-title">{playlist.name}</h3>
 <p className="card-subtitle">{playlist.description}</p>
-<p className="card-info">{playlist.tracks.length} titres</p><button
+<p className="card-info">{playlist.tracks.length} titres{off.supported && playlist.tracks.length > 0 ? ` • ⬇ ${playlist.tracks.filter((t) => off.downloaded[t.id]).length}/${playlist.tracks.length}` : ''}</p><button
 className="view-playlist-btn"
 onClick={(e) => {
 e.stopPropagation();
@@ -1793,7 +1816,7 @@ onClearQueue={clearQueue}
 {currentTrack && (
 <div className={`music-player${settings.playerBackdrop ? ' has-backdrop' : ''}`} style={{ '--player-cover': `url("${currentTrack.cover}")` }}>
 <div className="player-content">
-<div className="player-track-info">
+<div className="player-track-info" onTouchStart={(e) => { swipeRef.current = e.touches[0].clientX; }} onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - swipeRef.current; if (Math.abs(dx) > 70) { if (dx < 0) nextTrack(); else previousTrack(); try { navigator.vibrate && navigator.vibrate(10); } catch (err) {} } }}>
 <img
 src={currentTrack.cover}
 alt={currentTrack.title}
