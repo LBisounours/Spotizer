@@ -21,6 +21,7 @@ const KeyboardShortcutsHelp = ({ isOpen, onClose }) => {
     { keys: 'Ctrl + Q', action: 'Ouvrir la file d\'attente' },
     { keys: 'Maj + ← / →', action: 'Reculer / avancer de 10 s' },
     { keys: '[ / ]', action: 'Vitesse − / + (0.5x à 2x)' },
+    { keys: 'D', action: 'Télécharger le titre en cours (hors-ligne)' },
     { keys: 'B', action: 'Boucle A-B (A, puis B, puis stop)' },
     { keys: '0 – 9', action: 'Aller à 0 – 90 % du titre' },
     { keys: 'L', action: 'Liker le titre en cours' },

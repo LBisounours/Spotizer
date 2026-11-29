@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS = {
   reduceMotion: false,   // coupe les animations
   playerBackdrop: true,  // pochette floue en fond du lecteur
   viewMode: 'list',      // 'list' | 'grid' dans les collections
+  sortMode: 'default',   // dernier tri choisi dans les listes
   oled: false,           // noir pur (économise la batterie sur écran OLED)
   dynamicColor: true,    // les couleurs du lecteur suivent la pochette
   vinyl: true,           // pochette « vinyle » qui tourne en plein écran

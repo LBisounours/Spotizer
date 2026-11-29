@@ -19,6 +19,7 @@ export const useKeyboardShortcuts = ({
   onFocusSearch,
   onEscape,
   onShowHelp,
+  onDownload,
   onSpeedUp,
   onSpeedDown,
   onAbLoop,
@@ -52,6 +53,7 @@ export const useKeyboardShortcuts = ({
     if (!e.ctrlKey && !e.metaKey && !e.altKey) {
       if (e.key === ']') { e.preventDefault(); onSpeedUp?.(); return; }
       if (e.key === '[') { e.preventDefault(); onSpeedDown?.(); return; }
+      if (e.code === 'KeyD') { e.preventDefault(); onDownload?.(); return; }
       if (e.code === 'KeyB') { e.preventDefault(); onAbLoop?.(); return; }
       if (/^Digit[0-9]$/.test(e.code) && !e.shiftKey) { e.preventDefault(); onSeekPercent?.(Number(e.code.slice(5)) / 10); return; }
     }
@@ -162,7 +164,7 @@ export const useKeyboardShortcuts = ({
       onToggleQueue?.();
       return;
     }
-  }, [onPlayPause, onNext, onPrevious, onVolumeUp, onVolumeDown, onMute, onShuffle, onRepeat, onToggleQueue, onPlaySoundBoardSound, onSeekForward, onSeekBack, onLike, onFullscreen, onFocusSearch, onEscape, onShowHelp, onSpeedUp, onSpeedDown, onAbLoop, onSeekPercent]);
+  }, [onPlayPause, onNext, onPrevious, onVolumeUp, onVolumeDown, onMute, onShuffle, onRepeat, onToggleQueue, onPlaySoundBoardSound, onSeekForward, onSeekBack, onLike, onFullscreen, onFocusSearch, onEscape, onShowHelp, onDownload, onSpeedUp, onSpeedDown, onAbLoop, onSeekPercent]);
 
   useEffect(() => {
     if (!isEnabled) return;

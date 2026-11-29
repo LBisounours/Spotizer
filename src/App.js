@@ -25,6 +25,8 @@ import DownloadsPage from './components/DownloadsPage';
 import BottomNav from './components/BottomNav';
 import BlindTest from './components/BlindTest';
 import DownloadButton from './components/DownloadButton';
+import ViewToggle from './components/ViewToggle';
+import TrackCard from './components/TrackCard';
 import { OfflineProvider, useOffline } from './contexts/OfflineContext';
 import { getBlobUrl } from './offline';
 import SearchPage from './components/SearchPage';
@@ -1007,6 +1009,7 @@ return () => ['play', 'pause', 'nexttrack', 'previoustrack', 'seekbackward', 'se
     onFocusSearch: focusSearch,
     onEscape: handleEscape,
     onShowHelp: () => setShowShortcutsHelp(true),
+    onDownload: () => { if (currentTrack) { if (off.isDownloaded(currentTrack.id)) toast('Déjà disponible hors-ligne', '✅'); else off.download(currentTrack); } },
     onSpeedUp: () => stepRate(1),
     onSpeedDown: () => stepRate(-1),
     onAbLoop: toggleAbLoop,
@@ -1033,12 +1036,27 @@ const newPlaylist = { id: Date.now().toString(), name, description, cover: track
 setPlaylists([...playlists, newPlaylist]);
 toast(`File d'attente sauvegardée en « ${name} »`, '💾');
 };
+const saveAsPlaylist = (name, tracks) => {
+if (!tracks.length) return;
+const pl = { id: Date.now().toString(), name, description: 'Créée depuis une liste', cover: tracks[0]?.cover || 'Musique/Images/favorite.png', tracks: [...tracks], isDefault: false };
+setPlaylists((prev) => [...prev, pl]);
+toast(`Playlist « ${name} » créée (${tracks.length} titres)`, '🎶');
+};
+const restorePlaylist = (pl, index) => {
+setPlaylists((prev) => {
+if (prev.some((p) => p.id === pl.id)) return prev.map((p) => (p.id === pl.id ? pl : p));
+const next = [...prev]; next.splice(Math.min(index ?? next.length, next.length), 0, pl); return next;
+});
+setSelectedPlaylist((cur) => (cur && cur.id === pl.id ? pl : cur));
+};
 const deletePlaylist = (playlistId) => {
-if (window.confirm('Êtes-vous sûr de vouloir supprimer cette playlist ?')) {
+const idx = playlists.findIndex((p) => p.id === playlistId);
+const pl = playlists[idx];
+if (!pl) return;
 setPlaylists(playlists.filter(p => p.id !== playlistId));
 if (selectedPlaylist?.id === playlistId) { setSelectedPlaylist(null); }
 setShowPlaylistOptionsModal(false);
-}
+toast(`Playlist « ${pl.name} » supprimée`, '🗑️', { action: { label: 'Annuler', onClick: () => restorePlaylist(pl, idx) } });
 };
 const addTrackToPlaylist = (playlistId, track) => {
 const targetPlaylist = playlists.find(p => p.id === playlistId);
@@ -1056,6 +1074,7 @@ setShowAddToPlaylistModal(false);
 setTrackToAdd(null);
 };
 const removeTrackFromPlaylist = (playlistId, trackId) => {
+{ const before = playlists.find((p) => p.id === playlistId); const rm = before && before.tracks.find((t) => t.id === trackId); if (before && rm) toast(`« ${rm.title} » retiré`, '🗑️', { action: { label: 'Annuler', onClick: () => restorePlaylist(before) } }); }
 const updatedPlaylists = playlists.map(playlist => {
 if (playlist.id === playlistId) { return { ...playlist, tracks: playlist.tracks.filter(t => t.id !== trackId) }; }
 return playlist;
@@ -1126,9 +1145,9 @@ setPlaylists(prev => [...prev, copy]);
 toast(`Playlist dupliquée : « ${copy.name} »`, '📑');
 };
 const clearPlaylist = (pl) => {
-if (!window.confirm(`Vider la playlist « ${pl.name} » ?`)) return;
+const before = pl;
 updatePlaylist({ ...pl, tracks: [] });
-toast('Playlist vidée', '🧹');
+toast('Playlist vidée', '🧹', { action: { label: 'Annuler', onClick: () => restorePlaylist(before) } });
 };
 const sortPlaylist = (pl, mode) => {
 if (!mode) return;
@@ -1139,8 +1158,9 @@ if (mode === 'artist') sorted.sort((a, b) => cmp(a.artist.trim(), b.artist.trim(
 if (mode === 'genre') sorted.sort((a, b) => cmp(a.genre || '', b.genre || ''));
 if (mode === 'duration') sorted.sort((a, b) => parseDuration(a.duration) - parseDuration(b.duration));
 if (mode === 'random') sorted = shuffleArray(pl.tracks);
+const before = pl;
 updatePlaylist({ ...pl, tracks: sorted });
-toast('Playlist triée', '↕️');
+toast('Playlist triée', '↕️', { action: { label: 'Annuler', onClick: () => restorePlaylist(before) } });
 };
 const ctxActions = {
 play: (t) => playTrack(t),
@@ -1248,7 +1268,7 @@ onClick={() => setCurrentPage('downloads')}
 style={currentPage === 'downloads' ? { background: currentTheme.gradient } : {}}
 >
 <span>⬇️</span>
-<span>Téléchargements</span>
+<span>Téléchargements{off.activeCount > 0 ? ` (${off.activeCount})` : ''}</span>
 </button>
 <button
 className={`nav-item ${currentPage === 'liked' ? 'active' : ''}`}
@@ -1497,6 +1517,11 @@ style={{ background: currentTheme.gradient }}
 >
 🔀 Aléatoire
 </button>
+{off.supported && (
+<button className="btn btn-secondary playlist-extra-btn" onClick={() => off.downloadMany(selectedPlaylist.tracks)} disabled={selectedPlaylist.tracks.length === 0} title="Télécharger toute la playlist pour l'écouter hors-ligne">
+{selectedPlaylist.tracks.length > 0 && selectedPlaylist.tracks.every((t) => off.downloaded[t.id]) ? '✓ Hors-ligne' : `⬇️ Télécharger (${selectedPlaylist.tracks.filter((t) => !off.downloaded[t.id]).length})`}
+</button>
+)}
 <button className="btn btn-secondary playlist-extra-btn" onClick={() => duplicatePlaylist(selectedPlaylist)} title="Dupliquer la playlist">📑 Dupliquer</button>
 <button className="btn btn-secondary playlist-extra-btn" onClick={() => clearPlaylist(selectedPlaylist)} disabled={selectedPlaylist.tracks.length === 0} title="Vider la playlist">🧹 Vider</button>
 <select className="form-input playlist-sort" value="" onChange={(e) => sortPlaylist(selectedPlaylist, e.target.value)} disabled={selectedPlaylist.tracks.length < 2} aria-label="Trier la playlist">
@@ -1507,6 +1532,7 @@ style={{ background: currentTheme.gradient }}
 <option value="duration">Durée</option>
 <option value="random">Aléatoire</option>
 </select>
+<span className="playlist-view-toggle"><ViewToggle /></span>
 </div>
 </div>
 </div>
@@ -1516,6 +1542,18 @@ style={{ background: currentTheme.gradient }}
 <div className="empty-playlist">
 <p>Cette playlist est vide</p>
 <p>Ajoutez des musiques depuis la recherche ou l'accueil</p>
+</div>
+) : (
+settings.viewMode === 'grid' ? (
+<div className="grid grid-cols-6">
+{selectedPlaylist.tracks.map((track, index) => (
+<div className="pl-card-wrap" key={`${track.id}-${index}`}>
+<TrackCard track={track} currentTrack={currentTrack} isPlaying={isPlaying} currentTheme={currentTheme}
+onPlay={(t) => playTrack(t, selectedPlaylist)} onAddToPlaylist={openAddToPlaylistModal} onAddToQueue={addToQueue}
+onContextMenu={openContextMenu} onOpenArtist={(a) => openArtist(primaryArtist(a))} />
+<button className="pl-remove-btn" onClick={() => removeTrackFromPlaylist(selectedPlaylist.id, track.id)} title="Retirer de la playlist" aria-label="Retirer de la playlist">🗑️</button>
+</div>
+))}
 </div>
 ) : (
 <DragDropContext onDragEnd={handlePlaylistDragEnd}>
@@ -1583,7 +1621,7 @@ title="Retirer de la playlist"
 )}
 </Droppable>
 </DragDropContext>
-)}
+))}
 </div>
 </div>
 ) : (
@@ -1597,6 +1635,12 @@ style={{ background: currentTheme.gradient }}
 >
 ➕ Créer une playlist
 </button>
+{off.supported && playlists.some((p) => p.tracks.length) && (
+<button className="create-playlist-btn dl-all-pl" onClick={() => { const all = []; const seen = new Set(); playlists.forEach((p) => p.tracks.forEach((t) => { if (!seen.has(t.id)) { seen.add(t.id); all.push(t); } })); off.downloadMany(all); }}
+style={{ background: 'rgba(255,255,255,.12)' }} title="Télécharger toutes les musiques de toutes tes playlists">
+⬇️ Télécharger mes playlists
+</button>
+)}
 </div><div className="section">
 <h2 className="section-title">Mes playlists ({playlists.length})</h2>
 <div className="grid grid-cols-4">
@@ -1634,6 +1678,7 @@ Voir la playlist
 </div>
 </div><div className="section">
 <CollectionView
+onSaveAsPlaylist={saveAsPlaylist}
 title="Toutes les musiques"
 subtitle="Bibliothèque"
 emoji="🎵"
@@ -1658,6 +1703,7 @@ onOpenGenre={openGenre}
 )}{currentPage === 'collection' && collection && (
 <div className="page-container">
 <CollectionView
+onSaveAsPlaylist={saveAsPlaylist}
 key={`${pageParam.type}-${pageParam.value}`}
 title={collection.title}
 subtitle={collection.subtitle}
@@ -1681,6 +1727,7 @@ onBack={() => setCurrentPage('home')}
 )}{currentPage === 'liked' && (
 <div className="page-container">
 <CollectionView
+onSaveAsPlaylist={saveAsPlaylist}
 title="Titres likés"
 subtitle="Playlist"
 emoji="💜"
@@ -1709,7 +1756,8 @@ onPlayTrack={playTrack}
 )}{currentPage === 'blindtest' && (
 <BlindTest musicDatabase={musicDatabase} currentTheme={currentTheme} onPausePlayer={() => { if (audioRef.current && !audioRef.current.paused) { audioRef.current.pause(); setIsPlaying(false); } }} />
 )}{currentPage === 'downloads' && (
-<DownloadsPage musicDatabase={musicDatabase} collectionProps={{
+<DownloadsPage musicDatabase={musicDatabase} playlists={playlists} collectionProps={{
+onSaveAsPlaylist: saveAsPlaylist,
 currentTrack, isPlaying, currentTheme,
 onPlay: (t) => playTrack(t), onPlayAll: playAllFrom, onShuffleAll: playShuffled,
 onAddToPlaylist: openAddToPlaylistModal, onAddToQueue: addToQueue, onContextMenu: openContextMenu, onOpenArtist: (a) => openArtist(primaryArtist(a)), onOpenGenre: openGenre

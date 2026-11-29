@@ -6,6 +6,7 @@ import { useOffline } from '../contexts/OfflineContext';
 import { useMusic } from '../contexts/MusicContext';
 import { useToast } from '../contexts/ToastContext';
 import { copyText } from '../utils';
+import ViewToggle from './ViewToggle';
 import { normalize, parseDuration, formatTotal } from '../utils';
 
 const SORTS = [
@@ -22,7 +23,7 @@ const CollectionView = ({
   title, subtitle, emoji, tracks, emptyMessage, showGenreChips = false,
   currentTrack, isPlaying, currentTheme,
   onPlay, onPlayAll, onShuffleAll, onAddToPlaylist, onAddToQueue, onContextMenu, onOpenArtist, onOpenGenre,
-  onBack
+  onBack, onSaveAsPlaylist
 }) => {
   const { settings, updateSetting } = useLibrary();
   const off = useOffline();
@@ -30,7 +31,8 @@ const CollectionView = ({
   const { likedIds } = useLibrary();
   const { toast } = useToast();
   const [only, setOnly] = useState(null); // 'dl' | 'liked' | 'new'
-  const [sort, setSort] = useState('default');
+  const sort = settings.sortMode || 'default';
+  const setSort = (v) => updateSetting('sortMode', v);
   const [filter, setFilter] = useState('');
   const [genre, setGenre] = useState(null);
 
@@ -126,6 +128,9 @@ const CollectionView = ({
         {[['dl', '⬇️ Téléchargés'], ['liked', '💜 Likés'], ['new', '🌱 Jamais écoutés']].map(([id, label]) => (
           <button key={id} className={`qf-chip ${only === id ? 'on' : ''}`} onClick={() => setOnly(only === id ? null : id)}>{label}</button>
         ))}
+        {onSaveAsPlaylist && (
+          <button className="qf-chip" disabled={!visible.length} onClick={() => onSaveAsPlaylist(title || 'Ma sélection', visible)}>➕ Enregistrer en playlist</button>
+        )}
         <button className="qf-chip" disabled={!visible.length} onClick={async () => {
           await copyText(visible.map((t, i) => `${i + 1}. ${t.title} – ${t.artist}`).join('\n'));
           toast('Liste copiée dans le presse-papiers', '📋');
@@ -149,24 +154,7 @@ const CollectionView = ({
         >
           {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
-        <div className="view-toggle" role="group" aria-label="Affichage">
-          <button
-            className={viewMode === 'list' ? 'active' : ''}
-            onClick={() => updateSetting('viewMode', 'list')}
-            title="Affichage en liste"
-            aria-label="Affichage en liste"
-          >
-            ☰
-          </button>
-          <button
-            className={viewMode === 'grid' ? 'active' : ''}
-            onClick={() => updateSetting('viewMode', 'grid')}
-            title="Affichage en grille"
-            aria-label="Affichage en grille"
-          >
-            ▦
-          </button>
-        </div>
+        <ViewToggle />
       </div>
 
       {showGenreChips && genres.length > 1 && (

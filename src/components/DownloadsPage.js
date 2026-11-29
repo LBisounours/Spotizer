@@ -5,11 +5,16 @@ import { useLibrary } from '../contexts/LibraryContext';
 
 const fmt = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(2)} Go` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} Mo` : `${Math.round(b / 1e3)} Ko`);
 
-const DownloadsPage = ({ musicDatabase, collectionProps }) => {
+const DownloadsPage = ({ musicDatabase, playlists = [], collectionProps }) => {
   const off = useOffline();
   const { likedIds } = useLibrary();
   const tracks = useMemo(() => musicDatabase.filter((t) => off.downloaded[t.id]), [musicDatabase, off.downloaded]);
   const likes = useMemo(() => likedIds.map((id) => off.tracksById.get(id)).filter(Boolean), [likedIds, off.tracksById]);
+  const plTracks = useMemo(() => {
+    const seen = new Set(); const out = [];
+    playlists.forEach((p) => p.tracks.forEach((t) => { if (!seen.has(t.id)) { seen.add(t.id); out.push(t); } }));
+    return out;
+  }, [playlists]);
   const pct = off.storage && off.storage.quota ? Math.min(100, (off.storage.usage / off.storage.quota) * 100) : 0;
   const active = Object.keys(off.progress);
 
@@ -32,6 +37,7 @@ const DownloadsPage = ({ musicDatabase, collectionProps }) => {
         )}
         <div className="dl-actions">
           <button className="dl-action" disabled={!likes.length} onClick={() => off.downloadMany(likes)}>♥ Télécharger mes likés ({likes.length})</button>
+          <button className="dl-action" disabled={!plTracks.length} onClick={() => off.downloadMany(plTracks)}>📚 Mes playlists ({plTracks.length})</button>
           <button className="dl-action" onClick={() => off.downloadMany(musicDatabase)}>📥 Tout télécharger ({musicDatabase.length})</button>
           {active.length > 0 && <button className="dl-action" onClick={off.cancelAll}>✖ Annuler ({active.length})</button>}
           {off.count > 0 && <button className="dl-action danger" onClick={() => { if (window.confirm('Supprimer tous les téléchargements ?')) off.clearAll(); }}>🗑 Tout supprimer</button>}

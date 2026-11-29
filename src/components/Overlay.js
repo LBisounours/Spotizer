@@ -80,22 +80,24 @@ const Overlay = () => {
       style={{ '--p': theme.primary, '--s': theme.secondary, '--a': theme.accent }}>
       <style>{`
         html, body, #root { background: transparent !important; margin: 0; overflow: hidden; }
-        .ov-root { font-family: 'Segoe UI', -apple-system, Roboto, sans-serif; padding: 16px; box-sizing: border-box; }
+        .ov-root { font-family: 'Segoe UI', -apple-system, Roboto, sans-serif; padding: 26px; box-sizing: border-box; }
         .ov-card {
           display: flex; align-items: center; gap: 22px; width: 680px; height: 128px; box-sizing: border-box; color: #fff;
           transform: translateY(14px); opacity: 0; transition: transform .6s cubic-bezier(.2,.9,.2,1), opacity .5s ease;
         }
         .ov-root.show .ov-card { transform: none; opacity: 1; }
-        .ov-cover { width: 116px; height: 116px; flex: none; border-radius: 12px; object-fit: cover; border: 3px solid var(--s);
-          box-shadow: 0 0 18px color-mix(in srgb, var(--s) 55%, transparent), 0 6px 18px rgba(0,0,0,.5); background: rgba(0,0,0,.3); }
+        .ov-cover { width: 116px; height: 116px; flex: none; border-radius: 14px; object-fit: cover; display: block;
+          border: 4px solid var(--s); outline: 3px solid var(--p); outline-offset: 0; background: rgba(0,0,0,.35); }
         .ov-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
-        .ov-marq { overflow: hidden; white-space: nowrap; max-width: 100%; }
+        .ov-marq { overflow: hidden; white-space: nowrap; max-width: 100%; padding: 4px 4px; margin: -4px -4px; }
         .ov-marq > span { display: inline-block; }
-        .ov-title { font-size: 28px; font-weight: 800; line-height: 1.2; text-shadow: 0 2px 8px rgba(0,0,0,.75); }
-        .ov-artist { font-size: 19px; font-weight: 600; color: #d6cfe0; text-shadow: 0 2px 6px rgba(0,0,0,.75); margin-top: 1px; }
-        .ov-bar { margin-top: 12px; height: 9px; border-radius: 6px; background: rgba(255,255,255,.28); overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.45); }
-        .ov-bar > div { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--p), var(--s)); box-shadow: 0 0 10px var(--s); transition: width .35s linear; }
-        .ov-time { margin-top: 5px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; text-shadow: 0 2px 6px rgba(0,0,0,.8); }
+        /* contour des textes = couleur du thème (pas d'ombre floue) */
+        .ov-title, .ov-artist, .ov-time { -webkit-text-stroke: 6px var(--p); paint-order: stroke fill; text-shadow: none; }
+        .ov-title { font-size: 28px; font-weight: 800; line-height: 1.25; }
+        .ov-artist { font-size: 19px; font-weight: 700; line-height: 1.25; color: #f1ecf7; }
+        .ov-bar { margin-top: 12px; height: 12px; border-radius: 8px; background: rgba(255,255,255,.3); border: 3px solid var(--p); box-sizing: border-box; overflow: hidden; }
+        .ov-bar > div { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--s), var(--a)); transition: width .35s linear; }
+        .ov-time { margin-top: 6px; font-size: 15px; font-weight: 800; display: flex; justify-content: space-between; }
         @keyframes ovmarq { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--shift)); } }
       `}</style>
       {np && (
