@@ -425,3 +425,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   .playlist-title-large{font-size:26px}
   .drag-hint{display:none}
 }
+
+/* ===== Titres à ajouter ===== */
+.missing-panel{background:rgba(255,255,255,.05);border-radius:16px;padding:14px;margin-top:8px}
+.missing-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.missing-head h3{font-size:17px}
+.missing-tools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
+.missing-search{flex:1;min-width:180px;background:rgba(255,255,255,.1);border:none;color:inherit;border-radius:999px;padding:10px 14px;font-size:14px}
+.missing-empty{text-align:center;padding:28px;opacity:.8}
+.missing-more{display:block;margin:14px auto 0}
+.playlist-extra-btn.active{background:var(--theme-gradient)}
+.missing-panel .track-item{margin-bottom:6px}

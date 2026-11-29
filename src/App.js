@@ -26,6 +26,7 @@ import BottomNav from './components/BottomNav';
 import BlindTest from './components/BlindTest';
 import DownloadButton from './components/DownloadButton';
 import ViewToggle from './components/ViewToggle';
+import MissingTracks from './components/MissingTracks';
 import TrackCard from './components/TrackCard';
 import { OfflineProvider, useOffline } from './contexts/OfflineContext';
 import { getBlobUrl } from './offline';
@@ -477,13 +478,17 @@ const collection = useMemo(() => {
     const n = normalize(value);
     return { title: value, subtitle: 'Genre', emoji: '🏷️', tracks: musicDatabase.filter(t => normalize(t.genre).includes(n)) };
   }
+  if (type === 'orphans') {
+    const used = new Set(); playlists.forEach((p) => p.tracks.forEach((t) => used.add(t.id)));
+    return { title: 'Sans playlist', subtitle: 'Titres qui ne sont dans aucune de tes playlists', emoji: '🧩', tracks: musicDatabase.filter((t) => !used.has(t.id)) };
+  }
   if (type === 'mood') {
     const m = MOODS.find(x => x.id === value);
     if (!m) return null;
     return { title: m.name, subtitle: 'Mix par humeur', emoji: m.emoji, tracks: moodTracks(m, musicDatabase), showGenreChips: true };
   }
   return null;
-}, [pageParam]);
+}, [pageParam, playlists]);
 const likedTracks = useMemo(() => likedIds.map(id => musicDatabase.find(t => t.id === id)).filter(Boolean), [likedIds]);
 const openSoundBoardOptionsModal = (board) => {
 setSoundBoardForOptions(board);
@@ -654,6 +659,17 @@ const meta = document.querySelector('meta[name="theme-color"]'); if (!meta) retu
 meta.setAttribute('content', currentTrack && settings.dynamicColor ? `rgb(${coverRgb})` : '#571249');
 }, [coverRgb, currentTrack, settings.dynamicColor]);
 const [dropPl, setDropPl] = useState(null);
+const [showMissing, setShowMissing] = useState(false);
+useEffect(() => { setShowMissing(false); }, [selectedPlaylist?.id]);
+const addManyToPlaylist = (playlistId, tracks) => {
+const pl = playlists.find((p) => p.id === playlistId); if (!pl) return;
+const have = new Set(pl.tracks.map((t) => t.id));
+const add = tracks.filter((t) => !have.has(t.id));
+if (!add.length) return;
+const before = pl;
+updatePlaylist({ ...pl, tracks: [...pl.tracks, ...add] });
+toast(`${add.length} titre${add.length > 1 ? 's' : ''} ajouté${add.length > 1 ? 's' : ''} à « ${pl.name} »`, '➕', { action: { label: 'Annuler', onClick: () => restorePlaylist(before) } });
+};
 const swipeRef = useRef(0);
 const wasDownloaded = !!(currentTrack && off.downloaded[currentTrack.id]);
 useEffect(() => {
@@ -927,6 +943,7 @@ toast(ok ? 'Copié pour le chat !' : 'Copie impossible', ok ? '💬' : '⚠️')
 const openArtist = useCallback((artist) => { setPageParam({ type: 'artist', value: artist }); setCurrentPage('collection'); setSelectedPlaylist(null); }, []);
 const openGenre = useCallback((genre) => { setPageParam({ type: 'genre', value: genre }); setCurrentPage('collection'); setSelectedPlaylist(null); }, []);
 const openMood = useCallback((id) => { setPageParam({ type: 'mood', value: id }); setCurrentPage('collection'); setSelectedPlaylist(null); }, []);
+const openOrphans = useCallback(() => { setPageParam({ type: 'orphans' }); setCurrentPage('collection'); setSelectedPlaylist(null); }, []);
 const openLiked = useCallback(() => { setCurrentPage('liked'); setSelectedPlaylist(null); }, []);
 const openLibrary = useCallback(() => { setCurrentPage('library'); setSelectedPlaylist(null); }, []);
 const playFrom = useCallback((track, list) => playTrack(track, list ? { tracks: list } : null), [playTrack]);
@@ -1243,7 +1260,7 @@ style={currentPage === 'search' ? { background: currentTheme.gradient } : {}}
 </button>
 <button
 className={`nav-item ${currentPage === 'library' ? 'active' : ''}`}
-onClick={() => setCurrentPage('library')}
+onClick={() => { setCurrentPage('library'); setSelectedPlaylist(null); }}
 style={currentPage === 'library' ? { background: currentTheme.gradient } : {}}
 >
 <span>📚</span>
@@ -1540,6 +1557,9 @@ style={{ background: currentTheme.gradient }}
 >
 🔀 Aléatoire
 </button>
+<button className={`btn btn-secondary playlist-extra-btn ${showMissing ? 'active' : ''}`} onClick={() => setShowMissing((v) => !v)} title="Voir les musiques qui ne sont pas encore dans cette playlist">
+🧩 {showMissing ? 'Fermer' : 'À ajouter'}
+</button>
 {off.supported && (
 <button className="btn btn-secondary playlist-extra-btn" onClick={() => off.downloadMany(selectedPlaylist.tracks)} disabled={selectedPlaylist.tracks.length === 0} title="Télécharger toute la playlist pour l'écouter hors-ligne">
 {selectedPlaylist.tracks.length > 0 && selectedPlaylist.tracks.every((t) => off.downloaded[t.id]) ? '✓ Hors-ligne' : `⬇️ Télécharger (${selectedPlaylist.tracks.filter((t) => !off.downloaded[t.id]).length})`}
@@ -1560,6 +1580,16 @@ style={{ background: currentTheme.gradient }}
 </div>
 </div>
 </div><div className="playlist-tracks">
+{showMissing ? (
+<MissingTracks musicDatabase={musicDatabase} playlist={selectedPlaylist} playlists={playlists}
+currentTrack={currentTrack} isPlaying={isPlaying} currentTheme={currentTheme}
+onPlay={(t, list) => playTrack(t, { tracks: list })}
+onAdd={(t) => addManyToPlaylist(selectedPlaylist.id, [t])}
+onAddMany={(list) => addManyToPlaylist(selectedPlaylist.id, list)}
+onAddToQueue={addToQueue} onContextMenu={openContextMenu}
+onOpenArtist={(a) => openArtist(primaryArtist(a))} onOpenGenre={openGenre}
+onClose={() => setShowMissing(false)} />
+) : (<>
 <p className="drag-hint">💡 Glissez-déposez pour réorganiser les musiques</p>
 {selectedPlaylist.tracks.length === 0 ? (
 <div className="empty-playlist">
@@ -1645,6 +1675,7 @@ title="Retirer de la playlist"
 </Droppable>
 </DragDropContext>
 ))}
+</>)}
 </div>
 </div>
 ) : (
@@ -1657,6 +1688,9 @@ onClick={() => setShowCreatePlaylistModal(true)}
 style={{ background: currentTheme.gradient }}
 >
 ➕ Créer une playlist
+</button>
+<button className="create-playlist-btn dl-all-pl" onClick={openOrphans} style={{ background: 'rgba(255,255,255,.12)' }} title="Musiques qui ne sont dans aucune playlist">
+🧩 Sans playlist
 </button>
 {off.supported && playlists.some((p) => p.tracks.length) && (
 <button className="create-playlist-btn dl-all-pl" onClick={() => { const all = []; const seen = new Set(); playlists.forEach((p) => p.tracks.forEach((t) => { if (!seen.has(t.id)) { seen.add(t.id); all.push(t); } })); off.downloadMany(all); }}
