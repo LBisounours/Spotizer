@@ -25,6 +25,9 @@ const BlindTest = ({ musicDatabase, currentTheme, onPausePlayer }) => {
   const off = useOffline();
   const org = useOrganize();
   const tw = useTwitch();
+  const [vol, setVol] = useState(() => { try { const v = parseFloat(localStorage.getItem('spotizer-blind-vol')); return Number.isFinite(v) ? v : 0.25; } catch (e) { return 0.25; } });
+  const volRef = useRef(vol);
+  useEffect(() => { volRef.current = vol; if (audioRef.current) audioRef.current.volume = vol; try { localStorage.setItem('spotizer-blind-vol', String(vol)); } catch (e) { /* ignore */ } }, [vol]);
   const [mode, setMode] = useState('qcm');
   const [names, setNames] = useState(['']);
   const [scores, setScores] = useState([0]);
@@ -55,6 +58,7 @@ const BlindTest = ({ musicDatabase, currentTheme, onPausePlayer }) => {
     let blob = null;
     if (off.isDownloaded(track.id)) { try { blob = await getBlobUrl(track); } catch (e) { blob = null; } if (blob) src = blob; }
     const a = audioRef.current || (audioRef.current = new Audio());
+    a.volume = volRef.current;
     a.dataset.blob = blob || '';
     a.src = src;
     a.onloadedmetadata = () => {
@@ -157,6 +161,7 @@ const BlindTest = ({ musicDatabase, currentTheme, onPausePlayer }) => {
       {!q && !finished && (
         <div className="blind-card">
           <p>{pool.length} titres disponibles{!off.online ? ' (hors-ligne : seulement les téléchargés)' : ''}.</p>
+          <div className="blind-vol"><span>🔉</span><input type="range" min="0" max="1" step="0.05" value={vol} onChange={(e) => setVol(Number(e.target.value))} aria-label="Volume" /><small>{Math.round(vol * 100)}%</small></div>
           <div className="org-chips">
             <button className={`chip ${mode === 'qcm' ? 'active' : ''}`} onClick={() => setMode('qcm')}>🔤 4 choix</button>
             <button className={`chip ${mode === 'quiz' ? 'active' : ''}`} onClick={() => setMode('quiz')}>💡 Quiz avec indices</button>
@@ -173,6 +178,7 @@ const BlindTest = ({ musicDatabase, currentTheme, onPausePlayer }) => {
 
       {q && (
         <div className="blind-card">
+          <div className="blind-vol"><span>{vol === 0 ? '🔇' : '🔉'}</span><input type="range" min="0" max="1" step="0.05" value={vol} onChange={(e) => setVol(Number(e.target.value))} aria-label="Volume du blind test" /><small>{Math.round(vol * 100)}%</small></div>
           <div className="blind-top"><span>Manche {round + 1}/{questions.length}{names.filter((n) => n.trim()).length > 1 ? ` • 🎤 ${names.filter((n) => n.trim())[round % names.filter((n) => n.trim()).length]}` : ''}</span><span>Score : {score}</span></div>
           <div className={`blind-disc ${picked === null && !loading ? 'spin' : ''}`}>
             {picked !== null ? <img src={q.answer.cover} alt="" /> : <span>{loading ? '…' : clipLeft}</span>}

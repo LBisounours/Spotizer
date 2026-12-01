@@ -1279,7 +1279,7 @@ const stopPause = () => { setPause(null); try { npChannel.current?.postMessage({
 const startPause = (min, label, plId) => {
 const until = Date.now() + min * 60000;
 setPause({ until, label });
-try { npChannel.current?.postMessage({ type: 'pause', until, label }); } catch (e) {}
+try { npChannel.current?.postMessage({ type: 'pause', until, label, total: min * 60000 }); } catch (e) {}
 const pl = playlists.find((p) => p.id === plId);
 if (pl && pl.tracks.length) playTrack(pl.tracks[0], pl);
 toast(`${label} — ${min} min`, '☕');

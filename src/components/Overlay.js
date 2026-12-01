@@ -46,7 +46,6 @@ const Overlay = () => {
   const q = useRef(new URLSearchParams(window.location.search));
   const style = ['classic', 'compact', 'minimal'].includes(q.current.get('style')) ? q.current.get('style') : 'classic';
   const showNext = q.current.get('next') === '1';
-  const [pause, setPause] = useState(null);
 
   useEffect(() => {
     document.title = 'Spotizer — Overlay';
@@ -57,8 +56,6 @@ const Overlay = () => {
       if (d?.type === 'np') {
         setNp(d.payload);
         setTime({ currentTime: d.payload?.currentTime || 0, duration: d.payload?.duration || 0 });
-      } else if (d?.type === 'pause') {
-        setPause(d.until ? d : null);
       } else if (d?.type === 'time') {
         setTime({ currentTime: d.currentTime, duration: d.duration });
       }
@@ -75,15 +72,12 @@ const Overlay = () => {
     };
   }, []);
 
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { if (!pause) return undefined; const id = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(id); }, [pause]);
-  const left = pause ? Math.max(0, Math.ceil((pause.until - now) / 1000)) : 0;
   const theme = np?.theme || urlTheme.current || DEFAULT_THEME;
   const visible = !!np && np.isPlaying;
   const pct = time.duration ? Math.min(100, (time.currentTime / time.duration) * 100) : 0;
 
   return (
-    <div className={`ov-root ov-${style} ${visible || (pause && left > 0) ? 'show' : ''}`}
+    <div className={`ov-root ov-${style} ${visible ? 'show' : ''}`}
       style={{ '--p': theme.primary, '--s': theme.secondary, '--a': theme.accent }}>
       <style>{`
         html, body, #root { background: transparent !important; margin: 0; overflow: hidden; }
@@ -117,10 +111,7 @@ const Overlay = () => {
         .ov-pause { color: #fff; text-align: center; width: 680px; font-weight: 900; font-size: 34px; -webkit-text-stroke: 8px var(--p); paint-order: stroke fill; }
         @keyframes ovmarq { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--shift)); } }
       `}</style>
-      {pause && left > 0 && (
-        <div className="ov-pause">{pause.label || '☕ Pause'} — {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div>
-      )}
-      {np && !(pause && left > 0) && (
+      {np && (
         <div className="ov-card">
           <img className="ov-cover" src={np.cover} alt="" />
           <div className="ov-info">
@@ -131,7 +122,7 @@ const Overlay = () => {
           </div>
         </div>
       )}
-      {np && np.next && showNext && !(pause && left > 0) && <div className="ov-next">⏭ Prochain : {np.next}</div>}
+      {np && np.next && showNext && <div className="ov-next">⏭ Prochain : {np.next}</div>}
     </div>
   );
 };

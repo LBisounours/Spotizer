@@ -31,12 +31,33 @@ export const TwitchProvider = ({ db, children }) => {
     return false;
   }, []);
 
+  // Recherche tolérante aux fautes : meilleure ressemblance sur le titre (et « titre artiste »)
   const findTrack = useCallback((q) => {
-    const n = normalize(q);
+    const n = normalize(q).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!n) return null;
-    return db.find((t) => normalize(t.title) === n)
-      || db.find((t) => normalize(`${t.title} ${t.artist}`).includes(n))
-      || db.find((t) => n.split(' ').every((w) => normalize(`${t.title} ${t.artist}`).includes(w)));
+    const lev = (a, b) => {
+      const m = a.length; const k = b.length; if (!m) return k; if (!k) return m;
+      let prev = Array.from({ length: k + 1 }, (_, i) => i);
+      for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= k; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+      return prev[k];
+    };
+    const sim = (a, b) => 1 - lev(a, b) / Math.max(a.length, b.length, 1);
+    const clean = (x) => normalize(x).replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    let best = null; let bestScore = 0;
+    db.forEach((t) => {
+      const title = clean(t.title); const full = clean(`${t.title} ${t.artist}`); const rev = clean(`${t.artist} ${t.title}`);
+      let sc = Math.max(sim(n, title), sim(n, full), sim(n, rev));
+      if (title === n) sc = 1;
+      else if (title.includes(n) && n.length >= 3) sc = Math.max(sc, 0.8 + 0.15 * (n.length / title.length));
+      else if (full.includes(n) && n.length >= 3) sc = Math.max(sc, 0.75);
+      // mots proches (fautes dans un seul mot)
+      const words = n.split(' ');
+      const tw2 = full.split(' ');
+      const hit = words.filter((w) => tw2.some((x) => x === w || (w.length > 3 && sim(w, x) >= 0.75))).length;
+      if (words.length > 1 && hit === words.length) sc = Math.max(sc, 0.7);
+      if (sc > bestScore) { bestScore = sc; best = t; }
+    });
+    return bestScore >= 0.5 ? { track: best, score: bestScore } : null;
   }, [db]);
 
   const castVote = useCallback((user, idx) => {
@@ -55,12 +76,14 @@ export const TwitchProvider = ({ db, children }) => {
       const text = t ? `🎵 ${t.title} – ${t.artist.trim()}` : 'Aucune musique en cours';
       if (!say(text)) handlers.current.onSong(text);
     } else if (low.startsWith('!sr ') || low.startsWith('!request ')) {
-      const t = findTrack(m.replace(/^!\S+\s+/, ''));
+      const query = m.replace(/^!\S+\s+/, '');
+      const found = findTrack(query);
+      const t = found && found.track;
       if (t) {
-        setProposals((p) => (p.some((x) => x.track.id === t.id) ? p : [...p, { id: `${Date.now()}${user}`, user, track: t, at: Date.now() }].slice(-50)));
-        say(`@${user} « ${t.title} » proposé ✅`);
+        setProposals((p) => (p.some((x) => x.track.id === t.id) ? p : [...p, { id: `${Date.now()}${user}`, user, track: t, query, at: Date.now() }].slice(-50)));
+        say(`@${user} « ${t.title} » proposé ✅${found.score < 0.95 ? ' (titre le plus proche)' : ''}`);
       } else say(`@${user} titre introuvable`);
-    } else if (/^!vote\s+\d$/.test(low)) castVote(user, Number(low.split(/\s+/)[1]) - 1);
+    } else if (/^!vote\s+[1-9]$/.test(low)) castVote(user, Number(low.split(/\s+/)[1]) - 1);
     else if (/^!\d$/.test(low)) castVote(user, Number(low[1]) - 1);
   }, [say, findTrack, castVote]);
 

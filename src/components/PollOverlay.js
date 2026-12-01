@@ -44,10 +44,11 @@ const PollOverlay = () => {
         .pv-t{font-weight:800;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .pv-a{font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .pv-v{font-weight:900;font-size:20px;min-width:40px;text-align:right}
+        .dense .pv-row{margin:4px 0;padding:3px 6px}.dense .pv-cover{width:30px;height:30px}.dense .pv-t{font-size:14px}.dense .pv-a{display:none}.dense .pv-n,.dense .pv-v{font-size:15px}.dense .pv-head{font-size:18px;margin-bottom:6px}
         .pv-win{text-align:center;font-weight:900;font-size:24px;text-shadow:0 2px 4px rgba(0,0,0,.5)}
       `}</style>
       {poll && (
-        <div className="pv-card">
+        <div className={`pv-card${poll.options.length > 5 ? ' dense' : ''}`}>
           <div className="pv-head"><span>🗳️ Vote : tape !1 !2 …</span><span>{left}s</span></div>
           {poll.options.map((o, i) => (
             <div className="pv-row" key={i}>
