@@ -1,8 +1,11 @@
 import React from 'react';
 import { useTheme } from '../contexts/ThemeContext';
 import { useMusic } from '../contexts/MusicContext';
+import { WrappedButton } from './Wrapped';
+import { useToast } from '../contexts/ToastContext';
 import { dayKey, splitArtists } from '../utils';const StatsPage = ({ musicDatabase, onPlayTrack }) => {
 const { isDarkMode, currentTheme } = useTheme();
+const { toast } = useToast();
 const { 
 listeningHistory, 
 playStats, 
@@ -34,7 +37,8 @@ if (daily[dayKey(new Date(Date.now() - i * 86400000))] > 0) streak++; else break
 }
 const distinctTracks = Object.keys(playStats).length;return (
 <div className={`stats-page ${isDarkMode ? 'dark' : 'light'}`}>
-<h1 className="page-title">📊 Mes Statistiques</h1>{}
+<h1 className="page-title">📊 Mes Statistiques</h1>
+<div style={{ margin: '0 0 16px' }}><WrappedButton toast={toast} getData={() => ({ theme: currentTheme, topTracks, topArtist: topArtists[0]?.[0], topGenre: topGenres[0]?.genre || topGenres[0]?.name, hours: (listeningTime.total || 0) / 3600, plays: totalPlays, label: new Date().getFullYear() + ' • mon bilan' })} /></div>
 <div className="stats-time-cards">
 <div className="stat-card" style={{ borderColor: currentTheme.primary }}>
 <span className="stat-icon">📅</span>

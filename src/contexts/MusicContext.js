@@ -36,6 +36,11 @@ setPlayStats(prev => ({
 ...prev,
 [track.id]: (prev[track.id] || 0) + 1
 }));
+try {
+const log = loadJSON('spotizer-playlog', []) || [];
+log.push({ id: track.id, at: Date.now() });
+saveJSON('spotizer-playlog', log.slice(-5000));
+} catch (e) {}
 }, []);
 const addListeningTime = useCallback((seconds) => {
 const now = new Date();

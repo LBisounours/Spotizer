@@ -19,7 +19,24 @@ export const DEFAULT_SETTINGS = {
   vinyl: true,           // pochette « vinyle » qui tourne en plein écran
   wakeLock: true,        // garde l'écran allumé pendant la lecture (mobile)
   haptics: true,         // petites vibrations au toucher (mobile)
-  autoDownloadLikes: false // télécharge automatiquement les titres likés
+  autoDownloadLikes: false, // télécharge automatiquement les titres likés
+  dmcaSafe: false,       // mode sans droits : ignore les titres marqués 🚫
+  shortcuts: {},         // raccourcis clavier personnalisés { action: 'Ctrl+KeyM' }
+  hoverPreview: false,   // aperçu de 15 s au survol (PC)
+  textScale: 100,        // taille d'affichage en %
+  cardSize: 'm',         // taille des cartes : s | m | l
+  hideCols: [],          // colonnes masquées en liste : genre, plays, duration, album
+  seasonalTheme: false,  // thème automatique selon la saison
+  smartOffline: false,   // télécharge les favoris en Wi-Fi
+  smartOfflineCount: 20, // nombre de titres téléchargés automatiquement
+  autoBackup: false,     // télécharge une sauvegarde chaque semaine
+  backupReminder: true,  // rappel de sauvegarde
+  spectrum: true,        // spectre audio en plein écran
+  swipeGestures: true,   // balayer une ligne : like / file d'attente
+  overlayStyle: 'classic',
+  overlayNext: false,
+  twitchChannel: 'le_bisounours_',
+  twitchToken: ''
 };
 
 const BACKUP_EXCLUDED = ['spotizer-session', 'spotizer-now-playing'];
@@ -78,6 +95,7 @@ export const LibraryProvider = ({ children }) => {
     link.download = `spotizer-sauvegarde-${new Date().toISOString().split('T')[0]}.json`;
     link.click();
     URL.revokeObjectURL(url);
+    try { localStorage.setItem('spotizer-last-backup', new Date().toISOString()); } catch (e) {}
     return Object.keys(data).length;
   }, []);
 

@@ -49,6 +49,12 @@ secondary: '#77ddec',
 accent: '#0891b2',
 gradient: 'linear-gradient(135deg, #06b6d4, #77ddec)'
 },
+noel: { name: 'Noël', primary: '#8b0000', secondary: '#0b6e3a', accent: '#d4af37', gradient: 'linear-gradient(135deg, #8b0000, #0b6e3a)' },
+halloween: { name: 'Halloween', primary: '#ff7518', secondary: '#2b0a3d', accent: '#ff9d4d', gradient: 'linear-gradient(135deg, #2b0a3d, #ff7518)' },
+printemps: { name: 'Printemps', primary: '#e75480', secondary: '#7bc96f', accent: '#f4a6c0', gradient: 'linear-gradient(135deg, #e75480, #7bc96f)' },
+ete: { name: 'Été', primary: '#ff9f1c', secondary: '#1ea7fd', accent: '#ffd166', gradient: 'linear-gradient(135deg, #ff9f1c, #1ea7fd)' },
+automne: { name: 'Automne', primary: '#b5541c', secondary: '#6b3a1e', accent: '#e0a030', gradient: 'linear-gradient(135deg, #6b3a1e, #d2691e)' },
+saintvalentin: { name: 'Saint-Valentin', primary: '#c2185b', secondary: '#ff6f91', accent: '#ff8fab', gradient: 'linear-gradient(135deg, #c2185b, #ff6f91)' },
 red: {
 name: 'Rouge',
 primary: '#ff0000',
@@ -86,12 +92,14 @@ try { const saved = localStorage.getItem('spotizer-color-theme'); return saved &
 localStorage.setItem('spotizer-dark-mode', JSON.stringify(isDarkMode));
 }, [isDarkMode]);useEffect(() => {
 localStorage.setItem('spotizer-color-theme', colorTheme);
-}, [colorTheme]);const toggleDarkMode = () => setIsDarkMode(!isDarkMode);const currentTheme = allThemes[colorTheme] || themes.violet;return (
+}, [colorTheme]);const [seasonOverride, setSeasonOverride] = useState(null);const toggleDarkMode = () => setIsDarkMode(!isDarkMode);const currentTheme = allThemes[seasonOverride] || allThemes[colorTheme] || themes.violet;return (
 <ThemeContext.Provider value={{
 isDarkMode,
 toggleDarkMode,
 colorTheme,
 setColorTheme,
+setSeasonOverride,
+seasonOverride,
 currentTheme,
 themes: allThemes,
 customColor,

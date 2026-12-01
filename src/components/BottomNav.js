@@ -7,6 +7,8 @@ const MAIN = [
   { id: 'liked', icon: '💜', label: 'Likés' }
 ];
 const MORE = [
+  { id: 'stream', icon: '📡', label: 'Stream' },
+  { id: 'achievements', icon: '🏅', label: 'Succès' },
   { id: 'downloads', icon: '⬇️', label: 'Téléchargements' },
   { id: 'blindtest', icon: '🎯', label: 'Blind test' },
   { id: 'soundboard', icon: '🔊', label: 'SoundBoard' },

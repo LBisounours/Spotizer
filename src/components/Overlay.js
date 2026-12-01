@@ -42,6 +42,10 @@ const Overlay = () => {
   const [np, setNp] = useState(() => loadJSON('spotizer-now-playing', null));
   const [time, setTime] = useState({ currentTime: 0, duration: np?.duration || 0 });
   const urlTheme = useRef(fromUrl());
+  const q = useRef(new URLSearchParams(window.location.search));
+  const style = ['classic', 'compact', 'minimal'].includes(q.current.get('style')) ? q.current.get('style') : 'classic';
+  const showNext = q.current.get('next') === '1';
+  const [pause, setPause] = useState(null);
 
   useEffect(() => {
     document.title = 'Spotizer — Overlay';
@@ -55,6 +59,8 @@ const Overlay = () => {
         if (e.data?.type === 'np') {
           setNp(e.data.payload);
           setTime({ currentTime: e.data.payload?.currentTime || 0, duration: e.data.payload?.duration || 0 });
+        } else if (e.data?.type === 'pause') {
+          setPause(e.data.until ? e.data : null);
         } else if (e.data?.type === 'time') {
           setTime({ currentTime: e.data.currentTime, duration: e.data.duration });
         }
@@ -71,12 +77,15 @@ const Overlay = () => {
     };
   }, []);
 
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { if (!pause) return undefined; const id = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(id); }, [pause]);
+  const left = pause ? Math.max(0, Math.ceil((pause.until - now) / 1000)) : 0;
   const theme = np?.theme || urlTheme.current || DEFAULT_THEME;
   const visible = !!np && np.isPlaying;
   const pct = time.duration ? Math.min(100, (time.currentTime / time.duration) * 100) : 0;
 
   return (
-    <div className={`ov-root ${visible ? 'show' : ''}`}
+    <div className={`ov-root ov-${style} ${visible || (pause && left > 0) ? 'show' : ''}`}
       style={{ '--p': theme.primary, '--s': theme.secondary, '--a': theme.accent }}>
       <style>{`
         html, body, #root { background: transparent !important; margin: 0; overflow: hidden; }
@@ -98,9 +107,22 @@ const Overlay = () => {
         .ov-bar { margin-top: 12px; height: 12px; border-radius: 8px; background: rgba(255,255,255,.3); border: 3px solid var(--p); box-sizing: border-box; overflow: hidden; }
         .ov-bar > div { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--s), var(--a)); transition: width .35s linear; }
         .ov-time { margin-top: 6px; font-size: 15px; font-weight: 800; display: flex; justify-content: space-between; }
+        .ov-compact .ov-card { width: 460px; height: 76px; gap: 14px; }
+        .ov-compact .ov-cover { width: 68px; height: 68px; border-width: 3px; border-radius: 10px; }
+        .ov-compact .ov-title { font-size: 20px; } .ov-compact .ov-artist { font-size: 14px; }
+        .ov-compact .ov-bar, .ov-compact .ov-time { display: none; }
+        .ov-minimal .ov-card { width: 560px; height: 56px; }
+        .ov-minimal .ov-cover, .ov-minimal .ov-bar, .ov-minimal .ov-time, .ov-minimal .ov-artist { display: none; }
+        .ov-minimal .ov-title { font-size: 24px; }
+        .ov-next { margin-top: 10px; width: 680px; color: #fff; font-weight: 800; font-size: 17px; -webkit-text-stroke: 5px var(--p); paint-order: stroke fill; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ov-compact .ov-next, .ov-minimal .ov-next { width: 460px; font-size: 14px; }
+        .ov-pause { color: #fff; text-align: center; width: 680px; font-weight: 900; font-size: 34px; -webkit-text-stroke: 8px var(--p); paint-order: stroke fill; }
         @keyframes ovmarq { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--shift)); } }
       `}</style>
-      {np && (
+      {pause && left > 0 && (
+        <div className="ov-pause">{pause.label || '☕ Pause'} — {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div>
+      )}
+      {np && !(pause && left > 0) && (
         <div className="ov-card">
           <img className="ov-cover" src={np.cover} alt="" />
           <div className="ov-info">
@@ -111,6 +133,7 @@ const Overlay = () => {
           </div>
         </div>
       )}
+      {np && np.next && showNext && !(pause && left > 0) && <div className="ov-next">⏭ Prochain : {np.next}</div>}
     </div>
   );
 };

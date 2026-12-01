@@ -1,3 +1,4 @@
+import SettingsExtra from './SettingsExtra';
 import React, { useEffect, useRef, useState } from 'react';
 import { useOffline } from '../contexts/OfflineContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -233,6 +234,7 @@ const SettingsPage = ({ onShowShortcuts }) => {
           </button>
         </div>
       </div>
+      <SettingsExtra />
     </div>
   );
 };

@@ -52,6 +52,10 @@ const ContextMenu = ({ menu, onClose, actions }) => {
     { icon: '🎤', label: 'Voir l\'artiste', run: () => actions.artist(track) },
     { icon: '🏷️', label: `Plus de « ${track.genre} »`, run: () => actions.genre(track) },
     { sep: true },
+    ...(actions.radio ? [{ icon: '📻', label: 'Lancer une radio', run: () => actions.radio(track) }] : []),
+    ...(actions.select ? [{ icon: '☑️', label: 'Sélectionner', run: () => actions.select(track) }] : []),
+    ...(actions.notes ? [{ icon: '📝', label: 'Note / tags', run: () => actions.notes(track) }] : []),
+    ...(actions.dmca ? [{ icon: '🚫', label: actions.isDmca(track) ? 'Retirer la marque DMCA' : 'Marquer DMCA (à éviter en stream)', run: () => actions.dmca(track) }] : []),
     { icon: '💬', label: 'Copier pour le chat', run: () => actions.copy(track) },
     ...(actions.canShare ? [{ icon: '📤', label: 'Partager', run: () => actions.share(track) }] : []),
     ...(actions.download ? [{ icon: actions.isDownloaded(track) ? '🗑️' : '⬇️', label: actions.isDownloaded(track) ? 'Supprimer le téléchargement' : 'Télécharger (hors-ligne)', run: () => actions.download(track) }] : [])

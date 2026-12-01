@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import TrackCard from './TrackCard';
 import { useMusic } from '../contexts/MusicContext';
 import { useLibrary } from '../contexts/LibraryContext';
+import { useOrganize } from '../contexts/OrganizeContext';
+import { currentSeason, seasonTracks, trackOfDay, trackStory, similarArtists } from '../utils_discover';
 import { greeting, MOODS, moodTracks, primaryArtist } from '../utils';
 
 const Row = ({ title, onSeeAll, children }) => (
@@ -17,8 +19,9 @@ const Row = ({ title, onSeeAll, children }) => (
 const HomePage = ({
   musicDatabase, currentTrack, isPlaying, currentTheme,
   onPlay, onPlayAll, onShuffleAll, onAddToPlaylist, onAddToQueue, onContextMenu,
-  onOpenArtist, onOpenMood, onOpenGenre, onOpenLiked, onOpenLibrary
+  onOpenArtist, onOpenMood, onOpenGenre, onOpenLiked, onOpenLibrary, onRadio, playlists = []
 }) => {
+  const org = useOrganize();
   const { listeningHistory, getRecommendations, getTopArtists, playStats, getTopTracks } = useMusic();
   const { likedIds } = useLibrary();
   const [surpriseSeed, setSurpriseSeed] = useState(0);
@@ -86,6 +89,20 @@ const HomePage = ({
     }
   ]), [musicDatabase]);
 
+  const daily = useMemo(() => trackOfDay(musicDatabase), [musicDatabase]);
+  const story = daily ? trackStory(daily, { meta: org.meta, playStats }) : '';
+  const season = currentSeason();
+  const seasonList = useMemo(() => seasonTracks(season, musicDatabase, org.meta).slice(0, 15), [season, musicDatabase, org.meta]);
+  const alsoLike = useMemo(() => {
+    const top = getTopArtists(musicDatabase, 1)[0];
+    if (!top) return null;
+    const names = similarArtists(top, musicDatabase, {
+      playlists, likedTracks: liked, recentTracks: recent
+    }, 5);
+    const list = musicDatabase.filter((t) => names.includes(t.artist.trim())).slice(0, 15);
+    return list.length ? { top, list } : null;
+  }, [musicDatabase, playlists, liked, recent, getTopArtists]);
+
   const surprise = () => {
     const t = musicDatabase[Math.floor(Math.random() * musicDatabase.length)];
     setSurpriseSeed((n) => n + 1);
@@ -123,6 +140,24 @@ const HomePage = ({
           <button className="hero-btn" onClick={onOpenLiked}>♥ Titres likés ({liked.length})</button>
         </div>
       </div>
+
+      {daily && (
+        <div className="section daily-card">
+          <img src={daily.cover} alt="" className="daily-cover" />
+          <div className="daily-body">
+            <small>🌞 Titre du jour</small>
+            <h2>{daily.title}</h2>
+            <div className="muted">{daily.artist.trim()}</div>
+            <p className="daily-story">{story}</p>
+            <div className="org-chips">
+              <button className="chip" onClick={() => onPlay(daily, musicDatabase)}>▶️ Écouter</button>
+              {onRadio && <button className="chip" onClick={() => onRadio(daily)}>📻 Radio</button>}
+            </div>
+          </div>
+        </div>
+      )}
+      {season && seasonList.length > 0 && <Row title={`${season.emoji} ${season.label}`}>{seasonList.map((t) => card(t, seasonList))}</Row>}
+      {alsoLike && <Row title={`🎧 Écoute aussi (comme ${alsoLike.top})`}>{alsoLike.list.map((t) => card(t, alsoLike.list))}</Row>}
 
       <div className="section">
         <h2 className="section-title">Mixes par humeur</h2>

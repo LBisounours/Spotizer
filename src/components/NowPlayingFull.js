@@ -2,13 +2,14 @@ import React from 'react';
 import { HeartButton } from './Common';
 import DownloadButton from './DownloadButton';
 import { useLibrary } from '../contexts/LibraryContext';
+import Spectrum from './Spectrum';
 import { formatClock, primaryArtist } from '../utils';
 
 // Lecteur plein écran : grande pochette, fond flouté, contrôles, prochains titres
 const NowPlayingFull = ({
   track, isPlaying, currentTime, duration, currentTheme,
   isShuffle, repeatMode, playbackRate, upcoming,
-  onClose, onToggle, onNext, onPrev, onSeek, onShuffle, onRepeat, onCycleRate, rates, onSetRate, abLoop, onAbLoop, onCopy, onOpenArtist
+  onClose, onToggle, onNext, onPrev, onSeek, onShuffle, onRepeat, onCycleRate, rates, onSetRate, abLoop, onAbLoop, onCopy, onOpenArtist, audioEl
 }) => {
   const { settings } = useLibrary();
   const vinyl = !!settings.vinyl;
@@ -40,6 +41,7 @@ const NowPlayingFull = ({
             {' • '}{track.genre}
           </p>
 
+          {settings.spectrum && <Spectrum audio={audioEl} color={currentTheme.accent} playing={isPlaying} />}
           <div className="np-progress">
             <span>{formatClock(currentTime)}</span>
             <div className="progress-bar" onClick={handleSeek}>

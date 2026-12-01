@@ -34,6 +34,20 @@ import SearchPage from './components/SearchPage';
 import SettingsPage from './components/SettingsPage';
 import { HeartButton } from './components/Common';
 import { loadJSON, saveJSON } from './utils_storage';
+import { OrganizeProvider, useOrganize } from './contexts/OrganizeContext';
+import PlaylistCover from './components/PlaylistCover';
+import PlaylistSidebar from './components/PlaylistSidebar';
+import { PlaylistOrganizeModal, SmartEditor, NotesModal, TrashModal, ImportExportModal, FolderManager, duplicatesOf } from './components/OrganizeModals';
+import { evaluateSmart } from './utils_smart';
+import { SelectionProvider, useSelection } from './contexts/SelectionContext';
+import SelectionBar from './components/SelectionBar';
+import { TwitchProvider, useTwitch } from './contexts/TwitchContext';
+import StreamPage from './components/StreamPage';
+import AchievementsPage from './components/AchievementsPage';
+import CommandPalette from './components/CommandPalette';
+import MiniPlayer from './components/MiniPlayer';
+import useCustomShortcuts from './hooks/useCustomShortcuts';
+import { currentSeason, radioQueue, weekKey } from './utils_discover';
 import { normalize, parseDuration, formatTotal, splitArtists, primaryArtist, MOODS, moodTracks, copyText } from './utils';
 const musicDatabase = [
 { id: 71, title: "Mood", artist: "24kGoldn", album: "Le_Bisounours_", duration: "2:30", cover: "Musique/Images/font71.png", audioUrl: "Musique/Musique71.mp3", genre: "Pop Rap" },
@@ -390,12 +404,24 @@ const loadSession = () => {
 
 function AppContent() {
 
-const { isDarkMode, currentTheme } = useTheme();
-const { addToHistory, addListeningTime, sleepTimerActive, sleepTimerRemaining, getRecommendations } = useMusic();
-const { settings, updateSetting, likedIds, isLiked, toggleLike, addRecentSearch } = useLibrary();
+const { isDarkMode, currentTheme, setSeasonOverride } = useTheme();
+const { addToHistory, addListeningTime, sleepTimerActive, sleepTimerRemaining, getRecommendations, getTopTracks, listeningHistory } = useMusic();
+const { settings, updateSetting, likedIds, isLiked, toggleLike, addRecentSearch, exportAll } = useLibrary();
 const { toast } = useToast();
 const off = useOffline();
+const org = useOrganize();
+const orgRef = useRef(org); orgRef.current = org;
+const [orgModal, setOrgModal] = useState(null);
+const selection = useSelection();
+const tw = useTwitch();
+const [showPalette, setShowPalette] = useState(false);
+const [showMini, setShowMini] = useState(false);
+const [pause, setPause] = useState(null);
+const sessionStart = useRef(Date.now()).current;
+const radioRef = useRef(false);
 const offRef = useRef(off); offRef.current = off;
+const canPlayRef = useRef(() => true);
+canPlayRef.current = (t) => off.canPlay(t) && !(settings.dmcaSafe && org.dmcaSet.has(t.id));
 const wantPlayRef = useRef(false);
 const settingsRef = useRef(settings); settingsRef.current = settings;
 const navMeta = useRef({ fromPop: false, first: true });
@@ -467,6 +493,12 @@ const pageContentRef = useRef(null);
 const npChannel = useRef(null);
 const controlsRef = useRef({});
 const stateRef = useRef({});
+const allGenres = useMemo(() => [...new Set(musicDatabase.map((t) => t.genre).filter(Boolean))].sort(), []);
+const smartCtx = { meta: org.meta, playStats: useMusic().playStats, likedIds, downloaded: off.downloaded || {}, inPlaylists: new Set(playlists.flatMap((p) => p.tracks.map((t) => t.id))) };
+const smartLists = org.smart.map((sp) => {
+const tracks = evaluateSmart(sp.rules, musicDatabase, smartCtx);
+return { sp, tracks, pl: { id: `smart-${sp.id}`, name: `${sp.emoji || '✨'} ${sp.name}`, description: 'Playlist intelligente (mise à jour automatique)', cover: tracks[0]?.cover || 'Musique/Images/favorite.png', tracks, isDefault: true, isSmart: true } };
+});
 const collection = useMemo(() => {
   if (!pageParam) return null;
   const { type, value } = pageParam;
@@ -708,7 +740,7 @@ if (isRepeatMode === 1) {
   if (nextIndex >= currentQueue.length) {
     if (isRepeatMode === 0) {
       // Fin de file : lecture automatique de titres similaires (désactivable dans les réglages)
-      const rec = settings.autoplaySimilar && currentTrack ? getRecommendations(musicDatabase, currentTrack, 1)[0] : null;
+      const rec = (settings.autoplaySimilar || radioRef.current) && currentTrack ? getRecommendations(musicDatabase, currentTrack, 1)[0] : null;
       if (rec) {
         setCurrentQueue(q => [...q, rec]);
         loadAndPlay(rec);
@@ -725,10 +757,10 @@ if (isRepeatMode === 1) {
 }
 for (let i = 0; i < currentQueue.length; i++) {
 const cand = currentQueue[(nextIndex + i) % currentQueue.length];
-if (cand && offRef.current.canPlay(cand)) { loadAndPlay(cand); return; }
+if (cand && canPlayRef.current(cand)) { loadAndPlay(cand); return; }
 }
 toast('Aucun titre disponible hors-ligne dans la file', '📡'); setIsPlaying(false);
-}, [currentQueue, currentTrack, isRepeatMode, settings.autoplaySimilar, getRecommendations, loadAndPlay, toast]);
+}, [currentQueue, currentTrack, isRepeatMode, settings.autoplaySimilar, getRecommendations, loadAndPlay, toast]); // radio via radioRef
 const previousTrack = useCallback(() => {
 if (currentQueue.length === 0) return;
 if (audioRef.current && currentTime > 3) { audioRef.current.currentTime = 0; return; }
@@ -736,14 +768,23 @@ const currentIndex = currentQueue.findIndex(track => track.id === currentTrack?.
 const prevIndex = currentIndex <= 0 ? currentQueue.length - 1 : currentIndex - 1;
 for (let i = 0; i < currentQueue.length; i++) {
 const cand = currentQueue[((prevIndex - i) % currentQueue.length + currentQueue.length) % currentQueue.length];
-if (cand && offRef.current.canPlay(cand)) { loadAndPlay(cand); return; }
+if (cand && canPlayRef.current(cand)) { loadAndPlay(cand); return; }
 }
 }, [currentQueue, currentTrack, currentTime, loadAndPlay]);
 const playTrack = useCallback((track, playlist = null, opts = {}) => {
-if (!offRef.current.canPlay(track)) { toast('Hors-ligne : télécharge ce titre pour l\'écouter sans internet', '📡'); return; }
-const sourceList = playlist?.tracks || musicDatabase;
+if (!canPlayRef.current(track)) { toast('Hors-ligne : télécharge ce titre pour l\'écouter sans internet', '📡'); return; }
+const po = playlist?.id ? orgRef.current.plOpts[playlist.id] : null;
+let sourceList = playlist?.tracks || musicDatabase;
+if (po && (po.intro || po.outro)) {
+const find = (id) => musicDatabase.find((t) => t.id === id);
+const intro = po.intro && find(po.intro); const outro = po.outro && find(po.outro);
+const base = sourceList;
+sourceList = [...(intro ? [intro] : []), ...base, ...(outro ? [outro] : [])];
+if (intro && track.id === base[0]?.id) track = intro;
+}
 queueSourceRef.current = sourceList;
-if (opts.keepOrder) {
+if (opts.keepOrder || (po && po.fixedOrder)) {
+if (po && po.fixedOrder && !opts.keepOrder) { setCurrentQueue(initializeQueue(track, sourceList)); loadAndPlay(track); return; }
 setCurrentQueue(sourceList);
 } else if (isShuffleMode) {
 const shuffledList = shuffleArray(sourceList);
@@ -790,10 +831,11 @@ useEffect(() => {
   return () => { if (npChannel.current) npChannel.current.close(); npChannel.current = null; };
 }, []);
 useEffect(() => {
-  const payload = currentTrack ? { title: currentTrack.title, artist: currentTrack.artist.trim(), cover: currentTrack.cover, isPlaying, duration: duration || 0, theme: { primary: currentTheme.primary, secondary: currentTheme.secondary, accent: currentTheme.accent } } : null;
+  const nextT = currentQueue[currentQueue.findIndex((t) => t.id === currentTrack?.id) + 1];
+  const payload = currentTrack ? { next: nextT ? `${nextT.title} – ${nextT.artist.trim()}` : '', title: currentTrack.title, artist: currentTrack.artist.trim(), cover: currentTrack.cover, isPlaying, duration: duration || 0, theme: { primary: currentTheme.primary, secondary: currentTheme.secondary, accent: currentTheme.accent } } : null;
   saveJSON('spotizer-now-playing', payload);
   try { if (npChannel.current) npChannel.current.postMessage({ type: 'np', payload: payload && { ...payload, currentTime: audioRef.current ? audioRef.current.currentTime : 0 } }); } catch (e) {}
-}, [currentTrack, isPlaying, duration, currentTheme]);
+}, [currentTrack, isPlaying, duration, currentTheme, currentQueue]);
 
 // Sauvegarde de la session (reprise au rechargement)
 stateRef.current = { currentTrack, currentQueue, isShuffleMode, isRepeatMode };
@@ -931,6 +973,7 @@ const likeTrack = useCallback((track) => {
 if (!track) return;
 const liked = isLiked(track.id);
 toggleLike(track.id);
+if (!liked) { const wk = weekKey(); orgRef.current.setProgress((p) => ({ ...p, likesWeek: { ...(p.likesWeek || {}), [wk]: ((p.likesWeek || {})[wk] || 0) + 1 } })); }
 toast(liked ? `« ${track.title} » retiré des titres likés` : `« ${track.title} » ajouté aux titres likés`, liked ? '💔' : '💜');
 }, [isLiked, toggleLike, toast]);
 const toggleLikeCurrent = useCallback(() => likeTrack(currentTrack), [likeTrack, currentTrack]);
@@ -1090,9 +1133,10 @@ const idx = playlists.findIndex((p) => p.id === playlistId);
 const pl = playlists[idx];
 if (!pl) return;
 setPlaylists(playlists.filter(p => p.id !== playlistId));
+org.trashPlaylist(pl, idx);
 if (selectedPlaylist?.id === playlistId) { setSelectedPlaylist(null); }
 setShowPlaylistOptionsModal(false);
-toast(`Playlist « ${pl.name} » supprimée`, '🗑️', { action: { label: 'Annuler', onClick: () => restorePlaylist(pl, idx) } });
+toast(`« ${pl.name} » mise à la corbeille (30 j)`, '🗑️', { action: { label: 'Annuler', onClick: () => { org.untrash(pl.id); restorePlaylist(pl, idx); } } });
 };
 const addTrackToPlaylist = (playlistId, track) => {
 const targetPlaylist = playlists.find(p => p.id === playlistId);
@@ -1198,6 +1242,106 @@ const before = pl;
 updatePlaylist({ ...pl, tracks: sorted });
 toast('Playlist triée', '↕️', { action: { label: 'Annuler', onClick: () => restorePlaylist(before) } });
 };
+// Sauvegarde auto / rappel (au démarrage)
+useEffect(() => {
+const t = setTimeout(() => {
+let last = null; try { last = localStorage.getItem('spotizer-last-backup'); } catch (e) {}
+const age = last ? (Date.now() - new Date(last).getTime()) / 86400000 : Infinity;
+const hasData = likedIds.length > 0 || playlists.some((p) => p.tracks.length);
+if (!hasData) return;
+const st = settingsRef.current;
+if (st.autoBackup && age > 7) { exportAll(); toast('Sauvegarde hebdomadaire téléchargée', '💾'); }
+else if (st.backupReminder && age > 14) toast('Pense à sauvegarder tes playlists et likes', '💾', { duration: 9000, action: { label: 'Sauvegarder', onClick: () => { exportAll(); } } });
+}, 4000);
+return () => clearTimeout(t);
+}, []); // eslint-disable-line
+// Hors-ligne intelligent : en Wi-Fi, télécharge les titres les plus écoutés / likés
+useEffect(() => {
+if (!settings.smartOffline || !off.supported || !off.online) return;
+const c = navigator.connection || {};
+if (c.saveData || (c.type && c.type !== 'wifi' && c.type !== 'ethernet' && c.type !== 'unknown')) return;
+const t = setTimeout(() => {
+const pool = [...new Set([...getTopTracks(musicDatabase, settings.smartOfflineCount).map((x) => x.id), ...likedIds])];
+const list = pool.map((id) => musicDatabase.find((x) => x.id === id)).filter((x) => x && !off.isDownloaded(x.id)).slice(0, settings.smartOfflineCount);
+if (list.length) off.downloadMany(list, { silent: true });
+}, 6000);
+return () => clearTimeout(t);
+}, [settings.smartOffline, settings.smartOfflineCount, off.supported, off.online]); // eslint-disable-line
+const stopPause = () => { setPause(null); try { npChannel.current?.postMessage({ type: 'pause', until: 0 }); } catch (e) {} };
+const startPause = (min, label, plId) => {
+const until = Date.now() + min * 60000;
+setPause({ until, label });
+try { npChannel.current?.postMessage({ type: 'pause', until, label }); } catch (e) {}
+const pl = playlists.find((p) => p.id === plId);
+if (pl && pl.tracks.length) playTrack(pl.tracks[0], pl);
+toast(`${label} — ${min} min`, '☕');
+};
+const panic = () => {
+document.querySelectorAll('audio.soundboard-audio').forEach((a) => { a.pause(); a.remove(); });
+const a = audioRef.current;
+stopPause();
+if (!a || a.paused) { toast('🚨 Tout est coupé', '🚨'); return; }
+const v0 = a.volume; let n = 0;
+const id = setInterval(() => { n++; a.volume = Math.max(0, v0 * (1 - n / 20)); if (n >= 20) { clearInterval(id); a.pause(); setIsPlaying(false); a.volume = v0; } }, 100);
+toast('🚨 Panique : fondu et coupure', '🚨');
+};
+const startRadio = (track) => {
+const rq = radioQueue(track, musicDatabase, { playlists, likedTracks: likedIds.map((id) => musicDatabase.find((t) => t.id === id)).filter(Boolean), recentTracks: listeningHistory.map((h) => musicDatabase.find((t) => t.id === h.id)).filter(Boolean) });
+radioRef.current = true;
+playTrack(track, { tracks: rq }, { keepOrder: true });
+toast(`📻 Radio « ${track.title} » (infinie)`, '📻');
+};
+useEffect(() => { radioRef.current = false; }, [selectedPlaylist]);
+useEffect(() => {
+if (!pause) return undefined;
+const id = setTimeout(() => { stopPause(); toast('Pause terminée, on reprend !', '🎬'); }, Math.max(0, pause.until - Date.now()));
+return () => clearTimeout(id);
+}, [pause]); // eslint-disable-line
+const paletteCommands = [
+{ icon: '🏠', label: 'Accueil', run: () => { setCurrentPage('home'); setSelectedPlaylist(null); } },
+{ icon: '🔍', label: 'Recherche', run: () => setCurrentPage('search') },
+{ icon: '📚', label: 'Ma musique', run: () => { setCurrentPage('library'); setSelectedPlaylist(null); } },
+{ icon: '💜', label: 'Titres likés', run: openLiked },
+{ icon: '📡', label: 'Stream', run: () => setCurrentPage('stream') },
+{ icon: '🏅', label: 'Succès & défis', run: () => setCurrentPage('achievements') },
+{ icon: '📊', label: 'Statistiques', run: () => setCurrentPage('stats') },
+{ icon: '🎯', label: 'Blind test', run: () => setCurrentPage('blindtest') },
+{ icon: '🔊', label: 'SoundBoard', run: () => setCurrentPage('soundboard') },
+{ icon: '⬇️', label: 'Téléchargements', run: () => setCurrentPage('downloads') },
+{ icon: '⚙️', label: 'Réglages', run: () => setCurrentPage('settings') },
+{ icon: '🗑️', label: 'Corbeille', run: () => setOrgModal({ type: 'trash' }) },
+{ icon: '📦', label: 'Import / Export', run: () => setOrgModal({ type: 'io' }) },
+{ icon: '✨', label: 'Nouvelle playlist intelligente', run: () => setOrgModal({ type: 'smart' }) },
+{ icon: '🪟', label: 'Mini-lecteur flottant', run: () => setShowMini((v) => !v) },
+{ icon: '🚨', label: 'Bouton panique', run: panic },
+{ icon: '🔀', label: 'Tout mélanger', run: () => playShuffled(musicDatabase) },
+{ icon: '📻', label: 'Radio depuis le titre en cours', run: () => currentTrack && startRadio(currentTrack) },
+{ icon: '🔇', label: 'Muet / son', run: toggleMute },
+{ icon: '⛶', label: 'Plein écran du lecteur', run: () => setShowFullPlayer((v) => !v) }
+];
+useCustomShortcuts(settings.shortcuts, {
+panic, palette: () => setShowPalette((v) => !v), playpause: togglePlayPause, next: nextTrack, prev: previousTrack,
+like: toggleLikeCurrent, mute: toggleMute, fullscreen: () => setShowFullPlayer((v) => !v), queue: toggleQueue,
+stream: () => setCurrentPage('stream'), mini: () => setShowMini((v) => !v)
+});
+// Twitch : le chat lit / pilote la lecture
+useEffect(() => {
+tw.handlers.current = {
+getNow: () => currentTrack,
+onSong: (text) => { copyText(text); toast(`!song demandé — copié : ${text}`, '💬'); },
+onWinner: (t) => { addToQueue(t); toast(`Vote gagné : ${t.title}`, '🏆'); }
+};
+});
+// Réglages visuels : taille d'affichage, cartes, thème saisonnier
+useEffect(() => {
+const r = document.documentElement;
+r.style.setProperty('--card-min', { s: '130px', m: '160px', l: '210px' }[settings.cardSize] || '160px');
+r.style.setProperty('--text-zoom', String((settings.textScale || 100) / 100));
+}, [settings.cardSize, settings.textScale]);
+useEffect(() => {
+const sea = currentSeason();
+setSeasonOverride(settings.seasonalTheme && sea ? sea.theme : null);
+}, [settings.seasonalTheme]); // eslint-disable-line
 const ctxActions = {
 play: (t) => playTrack(t),
 playNext,
@@ -1210,7 +1354,12 @@ copy: copyForChat,
 share: (t) => { const data = { title: t.title, text: `🎵 ${t.title} – ${t.artist}` }; if (navigator.share) navigator.share(data).catch(() => {}); else copyForChat(t); },
 canShare: !!navigator.share,
 download: (t) => (offRef.current.isDownloaded(t.id) ? offRef.current.remove(t) : offRef.current.download(t)),
-isDownloaded: (t) => offRef.current.isDownloaded(t.id)
+isDownloaded: (t) => offRef.current.isDownloaded(t.id),
+select: (t) => { selection.setSelecting(true); selection.toggle(t); },
+radio: startRadio,
+notes: (t) => setOrgModal({ type: 'notes', track: t }),
+dmca: (t) => { const f = !orgRef.current.isDmca(t.id); orgRef.current.setDmca([t.id], f); toast(f ? 'Titre marqué 🚫 (ignoré en mode DMCA-safe)' : 'Marque 🚫 retirée', '🚫'); },
+isDmca: (t) => orgRef.current.isDmca(t.id)
 };
 const clearQueue = () => {
 if (currentTrack) { setCurrentQueue([currentTrack]); } else { setCurrentQueue([]); }
@@ -1299,6 +1448,22 @@ style={currentPage === 'blindtest' ? { background: currentTheme.gradient } : {}}
 <span>Blind test</span>
 </button>
 <button
+className={`nav-item ${currentPage === 'stream' ? 'active' : ''}`}
+onClick={() => setCurrentPage('stream')}
+style={currentPage === 'stream' ? { background: currentTheme.gradient } : {}}
+>
+<span>📡</span>
+<span>Stream</span>
+</button>
+<button
+className={`nav-item ${currentPage === 'achievements' ? 'active' : ''}`}
+onClick={() => setCurrentPage('achievements')}
+style={currentPage === 'achievements' ? { background: currentTheme.gradient } : {}}
+>
+<span>🏅</span>
+<span>Succès & défis</span>
+</button>
+<button
 className={`nav-item ${currentPage === 'downloads' ? 'active' : ''}`}
 onClick={() => setCurrentPage('downloads')}
 style={currentPage === 'downloads' ? { background: currentTheme.gradient } : {}}
@@ -1335,40 +1500,21 @@ title="Créer une playlist"
 ➕
 </button>
 </div>
-{playlists.map(playlist => (
-<div key={playlist.id} className="playlist-item-container">
-<button
-className={`playlist-item ${selectedPlaylist?.id === playlist.id ? 'active' : ''}${dropPl === playlist.id ? ' drop-target' : ''}`}
-onDragOver={(e) => { if (e.dataTransfer.types.includes('text/spotizer-track')) { e.preventDefault(); setDropPl(playlist.id); } }}
-onDragLeave={() => setDropPl((c) => (c === playlist.id ? null : c))}
-onDrop={(e) => { e.preventDefault(); setDropPl(null); const id = Number(e.dataTransfer.getData('text/spotizer-track')); const t = musicDatabase.find((x) => x.id === id); if (t) addTrackToPlaylist(playlist.id, t); }}
-onClick={() => openPlaylist(playlist)}
-title="Ouvrir la playlist"
-style={selectedPlaylist?.id === playlist.id ? { background: currentTheme.gradient } : {}}
->
-<img
-src={playlist.cover}
-alt={`Cover de ${playlist.name}`}
-className="playlist-cover"
-onError={(e) => {
-e.target.onerror = null;
-e.target.src = "Musique/Images/Bisounours.png";
-}}
+<PlaylistSidebar
+playlists={playlists}
+selectedId={selectedPlaylist?.id}
+dropPl={dropPl}
+setDropPl={setDropPl}
+onOpen={openPlaylist}
+onDropTrack={(pl, id) => { const t = musicDatabase.find((x) => x.id === Number(id)); if (t) addTrackToPlaylist(pl.id, t); }}
+onOptions={openPlaylistOptionsModal}
+onOpenSmart={openPlaylist}
+onEditSmart={(sp) => setOrgModal({ type: 'smart', smart: sp })}
+onNewSmart={() => setOrgModal({ type: 'smart' })}
+onNewFolder={() => setOrgModal({ type: 'folders' })}
+smartLists={smartLists}
+gradient={currentTheme.gradient}
 />
-<div className="playlist-name">{playlist.name}</div>
-<div className="playlist-tracks">{playlist.tracks.length} titres</div>
-</button>
-{!playlist.isDefault && (
-<button
-className="playlist-options-btn"
-onClick={() => openPlaylistOptionsModal(playlist)}
-title="Options de la playlist"
->
-⋮
-</button>
-)}
-</div>
-))}  {}
 <div style={{ 
 marginTop: '24px', 
 paddingTop: '16px', 
@@ -1490,6 +1636,8 @@ style={showQueuePanel ? { color: currentTheme.primary } : {}}
 <div className="page-content" ref={pageContentRef} onScroll={handlePageScroll}>
 {currentPage === 'home' && (
 <HomePage
+playlists={playlists}
+onRadio={startRadio}
 musicDatabase={musicDatabase}
 currentTrack={currentTrack}
 isPlaying={isPlaying}
@@ -1534,7 +1682,7 @@ onClick={() => setSelectedPlaylist(null)}
 ← Retour
 </button>
 <div className="playlist-info">
-<img src={selectedPlaylist.cover} alt={selectedPlaylist.name} className="playlist-cover-large" />
+<PlaylistCover playlist={selectedPlaylist} className="playlist-cover-large" />
 <div className="playlist-details">
 <p className="playlist-type">Playlist</p>
 <h1 className="playlist-title-large">{selectedPlaylist.name}</h1>
@@ -1692,6 +1840,10 @@ style={{ background: currentTheme.gradient }}
 <button className="create-playlist-btn dl-all-pl" onClick={openOrphans} style={{ background: 'rgba(255,255,255,.12)' }} title="Musiques qui ne sont dans aucune playlist">
 🧩 Sans playlist
 </button>
+<button className="create-playlist-btn dl-all-pl" onClick={() => setOrgModal({ type: 'io' })} style={{ background: 'rgba(255,255,255,.12)' }}>📦 Import / Export</button>
+<button className="create-playlist-btn dl-all-pl" onClick={() => setOrgModal({ type: 'folders' })} style={{ background: 'rgba(255,255,255,.12)' }}>📁 Dossiers</button>
+<button className="create-playlist-btn dl-all-pl" onClick={() => setOrgModal({ type: 'smart' })} style={{ background: 'rgba(255,255,255,.12)' }}>✨ Playlist intelligente</button>
+<button className="create-playlist-btn dl-all-pl" onClick={() => setOrgModal({ type: 'trash' })} style={{ background: 'rgba(255,255,255,.12)' }}>🗑️ Corbeille{org.trash.length ? ` (${org.trash.length})` : ''}</button>
 {off.supported && playlists.some((p) => p.tracks.length) && (
 <button className="create-playlist-btn dl-all-pl" onClick={() => { const all = []; const seen = new Set(); playlists.forEach((p) => p.tracks.forEach((t) => { if (!seen.has(t.id)) { seen.add(t.id); all.push(t); } })); off.downloadMany(all); }}
 style={{ background: 'rgba(255,255,255,.12)' }} title="Télécharger toutes les musiques de toutes tes playlists">
@@ -1709,7 +1861,7 @@ onClick={() => playPlaylist(playlist)}
 style={{ cursor: "pointer" }}
 title="Cliquer pour écouter"
 >
-<img src={playlist.cover} alt={playlist.name} className="card-image" loading="lazy" decoding="async" /><button
+<PlaylistCover playlist={playlist} className="card-image" /><button
 className="shuffle-card-btn"
 onClick={(e) => {
 e.stopPropagation();
@@ -1812,6 +1964,12 @@ onPlayTrack={playTrack}
 />
 )}{currentPage === 'blindtest' && (
 <BlindTest musicDatabase={musicDatabase} currentTheme={currentTheme} onPausePlayer={() => { if (audioRef.current && !audioRef.current.paused) { audioRef.current.pause(); setIsPlaying(false); } }} />
+)}{currentPage === 'stream' && (
+<StreamPage db={musicDatabase} playlists={playlists} toast={toast} pause={pause} sessionStart={sessionStart}
+onPlay={(t) => playTrack(t)} onQueue={addToQueue} onPlayNext={playNext}
+onStartPause={startPause} onStopPause={stopPause} onPanic={panic} />
+)}{currentPage === 'achievements' && (
+<AchievementsPage db={musicDatabase} playlists={playlists} onOpenGenre={openGenre} onPlayList={(l) => playTrack(l[0], { tracks: l }, { keepOrder: true })} />
 )}{currentPage === 'downloads' && (
 <DownloadsPage musicDatabase={musicDatabase} playlists={playlists} collectionProps={{
 onSaveAsPlaylist: saveAsPlaylist,
@@ -1926,7 +2084,6 @@ background: currentTheme.gradient
 {isRepeatMode === 2 && <span className="mode-indicator" style={{ color: currentTheme.primary }}>🔂</span>}
 </div>
 </div>
-<button className="player-btn rate-btn" onClick={cycleRate} title="Vitesse de lecture">{playbackRate}x</button>
 <button className="player-btn" onClick={() => copyForChat(currentTrack)} title="Copier « Titre – Artiste » pour le chat" aria-label="Copier pour le chat">💬</button>
 <button className="player-btn" onClick={() => setShowFullPlayer(true)} title="Plein écran (F)" aria-label="Plein écran">⛶</button>
 <button
@@ -2012,14 +2169,22 @@ onClose={() => setShowAddToPlaylistModal(false)}
 onAdd={addTrackToPlaylist}
 />
 )}{showPlaylistOptionsModal && playlistForOptions && (
-<PlaylistOptionsModal
-playlist={playlistForOptions}
+<PlaylistOrganizeModal
+playlist={playlists.find((p) => p.id === playlistForOptions.id) || playlistForOptions}
 onClose={() => setShowPlaylistOptionsModal(false)}
 onDelete={deletePlaylist}
 onEdit={handleEditPlaylist}
 onExport={exportPlaylist}
+onUpdate={updatePlaylist}
+toast={toast}
+selectedPreset={musicDatabase}
 />
-)}{showPlaylistEditModal && playlistToEdit && (
+)}{orgModal?.type === 'smart' && <SmartEditor smart={orgModal.smart} genres={allGenres} tags={org.allTags} onSave={org.saveSmart} onDelete={org.deleteSmart} onClose={() => setOrgModal(null)} />}
+{orgModal?.type === 'folders' && <FolderManager onClose={() => setOrgModal(null)} />}
+{orgModal?.type === 'notes' && <NotesModal track={orgModal.track} onClose={() => setOrgModal(null)} />}
+{orgModal?.type === 'trash' && <TrashModal onRestore={(pl, i) => restorePlaylist(pl, i)} onClose={() => setOrgModal(null)} />}
+{orgModal?.type === 'io' && <ImportExportModal playlists={playlists} db={musicDatabase} onImportPlaylist={importPlaylist} onClose={() => setOrgModal(null)} toast={toast} />}
+{showPlaylistEditModal && playlistToEdit && (
 <PlaylistEditModal
 playlist={playlistToEdit}
 onClose={() => setShowPlaylistEditModal(false)}
@@ -2048,6 +2213,7 @@ onCreate={createPlaylistFromQueue}
 )}
 {showFullPlayer && currentTrack && (
 <NowPlayingFull
+audioEl={audioRef.current}
 track={currentTrack}
 isPlaying={isPlaying}
 currentTime={currentTime}
@@ -2074,6 +2240,19 @@ onOpenArtist={(a) => { setShowFullPlayer(false); openArtist(a); }}
 />
 )}
 <ContextMenu menu={contextMenu} onClose={closeContextMenu} actions={ctxActions} />
+<CommandPalette open={showPalette} onClose={() => setShowPalette(false)} commands={paletteCommands} tracks={musicDatabase} playlists={playlists}
+onPlayTrack={(t) => playTrack(t)} onOpenPlaylist={openPlaylist} />
+{showMini && <MiniPlayer track={currentTrack} isPlaying={isPlaying} onToggle={togglePlayPause} onNext={nextTrack} onPrev={previousTrack} onClose={() => setShowMini(false)} progress={duration ? currentTime / duration : 0} />}
+<SelectionBar
+playlists={playlists.filter((p) => !p.isSmart)}
+selectedPlaylist={selectedPlaylist}
+toast={toast}
+onPlay={(list) => { if (list.length) playTrack(list[0], { tracks: list }, { keepOrder: true }); }}
+onQueue={addToQueue}
+onAddToPlaylist={addManyToPlaylist}
+onCreate={(list) => saveAsPlaylist('Sélection', list)}
+onRemoveFromPlaylist={(pl, list) => { const ids = new Set(list.map((t) => t.id)); const before = pl; updatePlaylist({ ...pl, tracks: pl.tracks.filter((t) => !ids.has(t.id)) }); toast(`${list.length} retiré(s)`, '➖', { action: { label: 'Annuler', onClick: () => updatePlaylist(before) } }); }}
+/>
 {showTop && (
 <button className="back-to-top" onClick={() => pageContentRef.current && pageContentRef.current.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="Remonter en haut" title="Remonter en haut">↑</button>
 )}
@@ -2238,6 +2417,9 @@ return (
 <ThemeProvider>
 <ToastProvider>
 <LibraryProvider>
+<OrganizeProvider>
+<SelectionProvider>
+<TwitchProvider db={musicDatabase}>
 <MusicProvider>
 <OfflineProvider tracks={musicDatabase}>
 <SoundBoardProvider>
@@ -2245,6 +2427,9 @@ return (
 </SoundBoardProvider>
 </OfflineProvider>
 </MusicProvider>
+</TwitchProvider>
+</SelectionProvider>
+</OrganizeProvider>
 </LibraryProvider>
 </ToastProvider>
 </ThemeProvider>
