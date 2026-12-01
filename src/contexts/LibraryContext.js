@@ -20,13 +20,13 @@ export const DEFAULT_SETTINGS = {
   wakeLock: true,        // garde l'écran allumé pendant la lecture (mobile)
   haptics: true,         // petites vibrations au toucher (mobile)
   autoDownloadLikes: false, // télécharge automatiquement les titres likés
-  dmcaSafe: false,       // mode sans droits : ignore les titres marqués 🚫
+  dmcaSafe: true,        // mode sans droits : ignore les titres marqués 🚫
   shortcuts: {},         // raccourcis clavier personnalisés { action: 'Ctrl+KeyM' }
-  hoverPreview: false,   // aperçu de 15 s au survol (PC)
+  hoverPreview: true,    // aperçu de 15 s au survol (PC)
   textScale: 100,        // taille d'affichage en %
   cardSize: 'm',         // taille des cartes : s | m | l
   hideCols: [],          // colonnes masquées en liste : genre, plays, duration, album
-  seasonalTheme: false,  // thème automatique selon la saison
+  seasonalTheme: true,   // thème automatique selon la saison
   smartOffline: false,   // télécharge les favoris en Wi-Fi
   smartOfflineCount: 20, // nombre de titres téléchargés automatiquement
   autoBackup: false,     // télécharge une sauvegarde chaque semaine

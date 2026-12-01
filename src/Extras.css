@@ -545,3 +545,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .stream-card .btn:disabled,.org-modal .btn:disabled{opacity:.45;cursor:not-allowed}
 .stream-card .org-row .btn{align-self:center}
 .panic-btn{height:auto}
+/* Logo toujours lisible, quel que soit le thème */
+.logo-text{color:#fff;-webkit-text-stroke:0;text-shadow:0 0 14px var(--theme-accent,#a855f7),0 0 2px var(--theme-primary,#9333ea),0 2px 0 var(--theme-primary,#9333ea)}
+.App.light .logo-text{color:#1e1b2e;text-shadow:0 1px 0 var(--theme-accent,#a855f7)}

@@ -1389,7 +1389,7 @@ onError={() => { console.warn('Fichier audio introuvable ou illisible :', curren
 {}
 <div className="sidebar">
 <div className="sidebar-logo">
-<h1 style={{ background: currentTheme.gradient, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Spotizer</h1>
+<h1 className="logo-text">Spotizer</h1>
 </div><nav className="sidebar-nav">
 <button
 className={`nav-item ${currentPage === 'home' ? 'active' : ''}`}
