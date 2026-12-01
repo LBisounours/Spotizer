@@ -14,6 +14,9 @@ export const TwitchProvider = ({ db, children }) => {
   const [vote, setVote] = useState(null); // { options:[{track,votes}], endsAt, seconds }
   const [lastResult, setLastResult] = useState(null);
   const [chatLog, setChatLog] = useState([]);
+  const [error, setError] = useState('');
+  const wantRef = useRef(false);
+  const retryRef = useRef(null);
   const ws = useRef(null);
   const handlers = useRef({ getNow: () => null, onWinner: () => {}, onSong: () => {} });
   const voters = useRef(new Map());
@@ -23,8 +26,7 @@ export const TwitchProvider = ({ db, children }) => {
   const say = useCallback((text) => {
     const s = settingsRef.current;
     if (ws.current && ws.current.readyState === 1 && s.twitchToken) {
-      ws.current.send(`PRIVMSG #${s.twitchChannel.replace('#', '').toLowerCase()} :${text.slice(0, 450)}`);
-      return true;
+      try { ws.current.send(`PRIVMSG #${s.twitchChannel.replace('#', '').toLowerCase()} :${text.slice(0, 450)}`); return true; } catch (e) { return false; }
     }
     return false;
   }, []);
@@ -62,9 +64,10 @@ export const TwitchProvider = ({ db, children }) => {
     else if (/^!\d$/.test(low)) castVote(user, Number(low[1]) - 1);
   }, [say, findTrack, castVote]);
 
-  const disconnect = useCallback(() => { try { ws.current?.close(); } catch (e) {} ws.current = null; setStatus('off'); }, []);
+  const disconnect = useCallback(() => { wantRef.current = false; clearTimeout(retryRef.current); try { ws.current?.close(); } catch (e) {} ws.current = null; setStatus('off'); }, []);
   const connect = useCallback(() => {
     disconnect();
+    wantRef.current = true; setError('');
     const s = settingsRef.current;
     const chan = (s.twitchChannel || '').replace('#', '').toLowerCase();
     if (!chan) { setStatus('error'); return; }
@@ -74,7 +77,7 @@ export const TwitchProvider = ({ db, children }) => {
       ws.current = sock;
       sock.onopen = () => {
         const token = s.twitchToken ? (s.twitchToken.startsWith('oauth:') ? s.twitchToken : `oauth:${s.twitchToken}`) : 'SCHMOOPIIE';
-        const nick = s.twitchToken ? chan : `justinfan${Math.floor(Math.random() * 80000 + 1000)}`;
+        const nick = s.twitchToken ? ((s.twitchLogin || chan).replace('#', '').toLowerCase()) : `justinfan${Math.floor(Math.random() * 80000 + 1000)}`;
         sock.send(`PASS ${token}`); sock.send(`NICK ${nick}`); sock.send(`JOIN #${chan}`);
       };
       sock.onmessage = (ev) => {
@@ -82,17 +85,22 @@ export const TwitchProvider = ({ db, children }) => {
           if (!line) return;
           if (line.startsWith('PING')) { sock.send('PONG :tmi.twitch.tv'); return; }
           if (line.includes(' 366 ') || line.includes(' 001 ')) setStatus('on');
-          if (line.includes('Login authentication failed')) setStatus('error');
+          if (line.includes('Login authentication failed') || line.includes('Improperly formatted auth')) { wantRef.current = false; setError('Jeton refusé : vérifie le jeton et le pseudo du compte.'); setStatus('error'); }
           const m = line.match(/^:([^!]+)![^ ]+ PRIVMSG #[^ ]+ :(.*)$/);
           if (m) onMessage(m[1], m[2]);
         });
       };
       sock.onerror = () => setStatus('error');
-      sock.onclose = () => setStatus((c) => (c === 'error' ? c : 'off'));
+      sock.onclose = () => { setStatus((c) => (c === 'error' ? c : 'off')); if (wantRef.current) { clearTimeout(retryRef.current); retryRef.current = setTimeout(() => { if (wantRef.current) connect(); }, 4000); } };
     } catch (e) { setStatus('error'); }
-  }, [disconnect, onMessage]);
+  }, [disconnect, onMessage]); // eslint-disable-line
 
-  useEffect(() => () => { try { ws.current?.close(); } catch (e) {} }, []);
+  useEffect(() => () => { wantRef.current = false; clearTimeout(retryRef.current); try { ws.current?.close(); } catch (e) {} }, []);
+  // connexion automatique au démarrage
+  useEffect(() => {
+    if (settingsRef.current.twitchAuto && settingsRef.current.twitchChannel) { const t = setTimeout(connect, 1500); return () => clearTimeout(t); }
+    return undefined;
+  }, []); // eslint-disable-line
 
   // ---- votes du chat
   const startVote = useCallback((tracks, seconds = 60, opts = {}) => {
@@ -117,7 +125,7 @@ export const TwitchProvider = ({ db, children }) => {
   const value = useMemo(() => ({
     status, connect, disconnect, proposals, removeProposal: (id) => setProposals((p) => p.filter((x) => x.id !== id)),
     clearProposals: () => setProposals([]), votersRef: voters, vote, startVote, endVote, lastResult, chatLog, handlers, say, canSay: !!settings.twitchToken,
-    simulate: onMessage
+    simulate: onMessage, error
   }), [status, connect, disconnect, proposals, vote, startVote, endVote, lastResult, chatLog, say, settings.twitchToken, onMessage]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

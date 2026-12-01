@@ -13,7 +13,7 @@ const download = (name, text, type = 'text/plain') => {
 const hex = (c) => String(c).replace('#', '');
 const STATUS = { off: '⚪ Déconnecté', connecting: '🟡 Connexion…', on: '🟢 Connecté', error: '🔴 Erreur (vérifie le nom / le jeton)' };
 
-const StreamPage = ({ db, playlists, onPlay, onQueue, onPlayNext, toast, pause, onStartPause, onStopPause, onPanic, sessionStart }) => {
+const StreamPage = ({ relayStatus, db, playlists, onPlay, onQueue, onPlayNext, toast, pause, onStartPause, onStopPause, onPanic, sessionStart }) => {
   const tw = useTwitch();
   const { settings, updateSetting } = useLibrary();
   const { currentTheme } = useTheme();
@@ -38,7 +38,11 @@ const StreamPage = ({ db, playlists, onPlay, onQueue, onPlayNext, toast, pause, 
   const exportCsv = () => download(`musiques-live-${new Date().toISOString().slice(0, 10)}.csv`, 'heure,titre,artiste,genre\n' + live.map((h) => [fmtT(h.playedAt), h.title, h.artist.trim(), h.genre].map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
 
   const base = `${window.location.origin}${window.location.pathname}`;
-  const overlayUrl = `${base}?overlay=1&p=${hex(currentTheme.primary)}&s=${hex(currentTheme.secondary)}&a=${hex(currentTheme.accent)}&style=${settings.overlayStyle}${settings.overlayNext ? '&next=1' : ''}`;
+  const room = settings.relayRoom;
+  const colors = `p=${hex(currentTheme.primary)}&s=${hex(currentTheme.secondary)}&a=${hex(currentTheme.accent)}`;
+  const overlayUrl = `${base}?overlay=1&room=${room}&${colors}&style=${settings.overlayStyle}${settings.overlayNext ? '&next=1' : ''}`;
+  const pollUrl = `${base}?overlay=poll&room=${room}&${colors}`;
+  const relayTxt = relayStatus.startsWith('on') ? `🟢 Liaison active${relayStatus.includes(':') ? ` (${relayStatus.split(':')[1]} overlay connecté${relayStatus.split(':')[1] > 1 ? 's' : ''})` : ''}` : relayStatus === 'error' ? '🔴 Liaison indisponible (nouvel essai…)' : '🟡 Liaison en cours…';
 
   return (
     <div className="page-container stream-page">
@@ -52,11 +56,8 @@ const StreamPage = ({ db, playlists, onPlay, onQueue, onPlayNext, toast, pause, 
             <input className="form-input" value={settings.twitchChannel} onChange={(e) => updateSetting('twitchChannel', e.target.value)} placeholder="chaîne (ex: le_bisounours_)" />
             {tw.status === 'on' || tw.status === 'connecting' ? <button className="btn btn-secondary" onClick={tw.disconnect}>Couper</button> : <button className="btn btn-primary" onClick={tw.connect}>Connecter</button>}
           </div>
-          <details>
-            <summary>Répondre dans le chat (facultatif)</summary>
-            <p className="muted small">Lire le chat marche sans compte. Pour que <b>!song</b> réponde automatiquement, colle un jeton OAuth (stocké uniquement dans ce navigateur). Sans jeton, la réponse est copiée pour que tu la colles.</p>
-            <input className="form-input" type="password" value={settings.twitchToken} onChange={(e) => updateSetting('twitchToken', e.target.value.trim())} placeholder="oauth:xxxxxxxx" />
-          </details>
+          <p className="muted small">{tw.canSay ? '🔒 Jeton configuré : !song répond dans le chat.' : '⚠️ Pas de jeton : !song ne peut pas répondre.'} Configure la clé dans Réglages → Twitch (elle y reste masquée).</p>
+          {tw.error && <p className="small" style={{ color: '#ff7b7b' }}>{tw.error}</p>}
           <p className="muted small">Commandes : <b>!song</b> • <b>!sr titre</b> • <b>!1…!4</b> (votes)</p>
         </div>
 
@@ -114,14 +115,19 @@ const StreamPage = ({ db, playlists, onPlay, onQueue, onPlayNext, toast, pause, 
         </div>
 
         <div className="stream-card">
-          <h3>🎬 Overlay OBS</h3>
+          <h3>🎬 Overlays OBS <small>{relayTxt}</small></h3>
+          <p className="muted small">Joue la musique dans ton navigateur (Opera…) et ajoute ces adresses dans OBS comme <b>Source Navigateur</b> : la liaison fonctionne entre navigateurs différents. Garde l'onglet Spotizer ouvert.</p>
+          <div className="org-label">① Titre en cours (680×128 conseillé)</div>
           <div className="org-row"><span>Style</span>
             <select className="form-input" value={settings.overlayStyle} onChange={(e) => updateSetting('overlayStyle', e.target.value)}>
               <option value="classic">Classique</option><option value="compact">Compact</option><option value="minimal">Minimal (titre seul)</option></select></div>
           <label className="org-row"><input type="checkbox" checked={settings.overlayNext} onChange={(e) => updateSetting('overlayNext', e.target.checked)} /> Afficher « Prochain titre »</label>
           <input className="form-input" readOnly value={overlayUrl} onFocus={(e) => e.target.select()} />
-          <div className="org-chips"><button className="chip" onClick={async () => { await copyText(overlayUrl); toast('Adresse copiée', '📋'); }}>Copier</button><a className="chip" href={overlayUrl} target="_blank" rel="noopener noreferrer">Aperçu</a></div>
-          <p className="muted small">⚠️ Le son : un « Dock » OBS n'envoie pas le son au stream. Utilise plutôt une <b>Source Navigateur</b> avec l'adresse du site et coche « Contrôler l'audio via OBS », ou capture l'audio de ton navigateur (Capture audio d'application).</p>
+          <div className="org-chips"><button className="chip" onClick={async () => { await copyText(overlayUrl); toast('Adresse overlay copiée', '📋'); }}>Copier</button><a className="chip" href={overlayUrl} target="_blank" rel="noopener noreferrer">Aperçu</a></div>
+          <div className="org-label">② Sondage / vote (560×400 conseillé)</div>
+          <input className="form-input" readOnly value={pollUrl} onFocus={(e) => e.target.select()} />
+          <div className="org-chips"><button className="chip" onClick={async () => { await copyText(pollUrl); toast('Adresse sondage copiée', '📋'); }}>Copier</button><a className="chip" href={pollUrl} target="_blank" rel="noopener noreferrer">Aperçu</a></div>
+          <p className="muted small">⚠️ Ces adresses contiennent ton identifiant privé de liaison : ne les montre pas à l'écran. Le jeton Twitch n'y figure jamais. Un Dock OBS n'envoie pas le son au stream : le son reste dans Opera (ou capture-le avec « Capture audio d'application »).</p>
         </div>
 
         <div className="stream-card">

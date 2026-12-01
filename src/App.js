@@ -42,6 +42,7 @@ import { evaluateSmart } from './utils_smart';
 import { SelectionProvider, useSelection } from './contexts/SelectionContext';
 import SelectionBar from './components/SelectionBar';
 import { TwitchProvider, useTwitch } from './contexts/TwitchContext';
+import { createHost, newRoom } from './relay';
 import StreamPage from './components/StreamPage';
 import AchievementsPage from './components/AchievementsPage';
 import CommandPalette from './components/CommandPalette';
@@ -414,6 +415,8 @@ const orgRef = useRef(org); orgRef.current = org;
 const [orgModal, setOrgModal] = useState(null);
 const selection = useSelection();
 const tw = useTwitch();
+const [relayStatus, setRelayStatus] = useState('off');
+const [relayTick, setRelayTick] = useState(0);
 const [showPalette, setShowPalette] = useState(false);
 const [showMini, setShowMini] = useState(false);
 const [pause, setPause] = useState(null);
@@ -827,15 +830,20 @@ useEffect(() => {
 
 // Overlay OBS : diffusion du titre en cours
 useEffect(() => {
-  try { npChannel.current = new BroadcastChannel('spotizer-np'); } catch (e) { npChannel.current = null; }
-  return () => { if (npChannel.current) npChannel.current.close(); npChannel.current = null; };
-}, []);
+  if (!settings.relayRoom) { updateSetting('relayRoom', newRoom()); return undefined; }
+  let bc = null;
+  try { bc = new BroadcastChannel('spotizer-np'); } catch (e) { bc = null; }
+  const host = createHost(settings.relayRoom, setRelayStatus);
+  npChannel.current = { postMessage: (m) => { try { bc && bc.postMessage(m); } catch (e) {} host.send(m); } };
+  setRelayTick((n) => n + 1);
+  return () => { try { bc && bc.close(); } catch (e) {} host.destroy(); npChannel.current = null; };
+}, [settings.relayRoom]); // eslint-disable-line
 useEffect(() => {
   const nextT = currentQueue[currentQueue.findIndex((t) => t.id === currentTrack?.id) + 1];
-  const payload = currentTrack ? { next: nextT ? `${nextT.title} – ${nextT.artist.trim()}` : '', title: currentTrack.title, artist: currentTrack.artist.trim(), cover: currentTrack.cover, isPlaying, duration: duration || 0, theme: { primary: currentTheme.primary, secondary: currentTheme.secondary, accent: currentTheme.accent } } : null;
+  const payload = currentTrack ? { next: nextT ? `${nextT.title} – ${nextT.artist.trim()}` : '', title: currentTrack.title, artist: currentTrack.artist.trim(), cover: new URL(currentTrack.cover, document.baseURI).href, isPlaying, duration: duration || 0, theme: { primary: currentTheme.primary, secondary: currentTheme.secondary, accent: currentTheme.accent } } : null;
   saveJSON('spotizer-now-playing', payload);
   try { if (npChannel.current) npChannel.current.postMessage({ type: 'np', payload: payload && { ...payload, currentTime: audioRef.current ? audioRef.current.currentTime : 0 } }); } catch (e) {}
-}, [currentTrack, isPlaying, duration, currentTheme, currentQueue]);
+}, [currentTrack, isPlaying, duration, currentTheme, currentQueue, relayTick]);
 
 // Sauvegarde de la session (reprise au rechargement)
 stateRef.current = { currentTrack, currentQueue, isShuffleMode, isRepeatMode };
@@ -1324,6 +1332,13 @@ panic, palette: () => setShowPalette((v) => !v), playpause: togglePlayPause, nex
 like: toggleLikeCurrent, mute: toggleMute, fullscreen: () => setShowFullPlayer((v) => !v), queue: toggleQueue,
 stream: () => setCurrentPage('stream'), mini: () => setShowMini((v) => !v)
 });
+// Sondage : diffusé vers l'overlay « Sondage »
+useEffect(() => {
+const ch = npChannel.current; if (!ch) return;
+const v = tw.vote;
+if (v) ch.postMessage({ type: 'poll', poll: { endsAt: v.endsAt, options: v.options.map((o) => ({ title: o.track.title, artist: o.track.artist.trim(), cover: new URL(o.track.cover, document.baseURI).href, votes: o.votes })) } });
+else ch.postMessage({ type: 'poll', poll: null, winner: tw.lastResult ? { title: tw.lastResult.track.title, artist: tw.lastResult.track.artist.trim(), votes: tw.lastResult.votes } : null });
+}, [tw.vote, tw.lastResult, relayTick]); // eslint-disable-line
 // Twitch : le chat lit / pilote la lecture
 useEffect(() => {
 tw.handlers.current = {
@@ -1965,7 +1980,7 @@ onPlayTrack={playTrack}
 )}{currentPage === 'blindtest' && (
 <BlindTest musicDatabase={musicDatabase} currentTheme={currentTheme} onPausePlayer={() => { if (audioRef.current && !audioRef.current.paused) { audioRef.current.pause(); setIsPlaying(false); } }} />
 )}{currentPage === 'stream' && (
-<StreamPage db={musicDatabase} playlists={playlists} toast={toast} pause={pause} sessionStart={sessionStart}
+<StreamPage relayStatus={relayStatus} db={musicDatabase} playlists={playlists} toast={toast} pause={pause} sessionStart={sessionStart}
 onPlay={(t) => playTrack(t)} onQueue={addToQueue} onPlayNext={playNext}
 onStartPause={startPause} onStopPause={stopPause} onPanic={panic} />
 )}{currentPage === 'achievements' && (
@@ -2006,7 +2021,7 @@ onClearQueue={clearQueue}
 />
 </div>{}
 {currentTrack && (
-<div className={`music-player${settings.playerBackdrop ? ' has-backdrop' : ''}`} style={{ '--player-cover': `url("${currentTrack.cover}")` }}>
+<div className={`music-player${settings.playerBackdrop ? ' has-backdrop' : ''}`} style={{ '--player-cover': `url("${new URL(currentTrack.cover, document.baseURI).href}")` }}>
 <div className="player-content">
 <div className="player-track-info" onTouchStart={(e) => { swipeRef.current = e.touches[0].clientX; }} onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - swipeRef.current; if (Math.abs(dx) > 70) { if (dx < 0) nextTrack(); else previousTrack(); try { navigator.vibrate && navigator.vibrate(10); } catch (err) {} } }}>
 <img

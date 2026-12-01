@@ -36,7 +36,10 @@ export const DEFAULT_SETTINGS = {
   overlayStyle: 'classic',
   overlayNext: false,
   twitchChannel: 'le_bisounours_',
-  twitchToken: ''
+  twitchLogin: '',        // pseudo du compte qui envoie les messages (vide = identique à la chaîne)
+  twitchToken: '',        // jeton OAuth (jamais inclus dans les sauvegardes)
+  twitchAuto: true,       // connexion automatique au chat
+  relayRoom: ''           // identifiant privé de liaison OBS
 };
 
 const BACKUP_EXCLUDED = ['spotizer-session', 'spotizer-now-playing'];
@@ -87,6 +90,10 @@ export const LibraryProvider = ({ children }) => {
   const exportAll = useCallback(() => {
     const data = {};
     Object.keys(localStorage).filter(isBackupKey).forEach((k) => { data[k] = localStorage.getItem(k); });
+    try { // secrets exclus de la sauvegarde
+      const st = JSON.parse(data['spotizer-settings'] || '{}'); delete st.twitchToken; delete st.relayRoom;
+      data['spotizer-settings'] = JSON.stringify(st);
+    } catch (e) { /* ignore */ }
     const payload = { app: 'spotizer', version: 1, exportedAt: new Date().toISOString(), data };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -105,10 +112,14 @@ export const LibraryProvider = ({ children }) => {
     if (!parsed || parsed.app !== 'spotizer' || typeof parsed.data !== 'object') {
       throw new Error('Format invalide');
     }
+    let keep = {};
+    try { const cur = JSON.parse(localStorage.getItem('spotizer-settings') || '{}'); keep = { twitchToken: cur.twitchToken, relayRoom: cur.relayRoom }; } catch (e) { /* ignore */ }
     let count = 0;
     Object.entries(parsed.data).forEach(([k, v]) => {
       if (isBackupKey(k) && typeof v === 'string') {
-        localStorage.setItem(k, v);
+        let val = v;
+        if (k === 'spotizer-settings') { try { val = JSON.stringify({ ...JSON.parse(v), ...Object.fromEntries(Object.entries(keep).filter(([, x]) => x)) }); } catch (e) { /* ignore */ } }
+        localStorage.setItem(k, val);
         count += 1;
       }
     });

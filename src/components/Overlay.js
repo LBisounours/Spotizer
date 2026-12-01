@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { loadJSON } from '../utils_storage';
 import { formatClock } from '../utils';
+import { subscribeFeed } from '../relay';
 
 const DEFAULT_THEME = { primary: '#571249', secondary: '#9917f0', accent: '#a855f7' };
 const HEX = /^#?[0-9a-fA-F]{6}$/;
@@ -52,20 +53,17 @@ const Overlay = () => {
     document.body.style.background = 'transparent';
     document.documentElement.style.background = 'transparent';
 
-    let channel = null;
-    try {
-      channel = new BroadcastChannel('spotizer-np');
-      channel.onmessage = (e) => {
-        if (e.data?.type === 'np') {
-          setNp(e.data.payload);
-          setTime({ currentTime: e.data.payload?.currentTime || 0, duration: e.data.payload?.duration || 0 });
-        } else if (e.data?.type === 'pause') {
-          setPause(e.data.until ? e.data : null);
-        } else if (e.data?.type === 'time') {
-          setTime({ currentTime: e.data.currentTime, duration: e.data.duration });
-        }
-      };
-    } catch (err) { /* BroadcastChannel indisponible */ }
+    const handle = (d) => {
+      if (d?.type === 'np') {
+        setNp(d.payload);
+        setTime({ currentTime: d.payload?.currentTime || 0, duration: d.payload?.duration || 0 });
+      } else if (d?.type === 'pause') {
+        setPause(d.until ? d : null);
+      } else if (d?.type === 'time') {
+        setTime({ currentTime: d.currentTime, duration: d.duration });
+      }
+    };
+    const stopFeed = subscribeFeed(handle);
 
     const onStorage = (e) => {
       if (e.key === 'spotizer-now-playing') setNp(loadJSON('spotizer-now-playing', null));
@@ -73,7 +71,7 @@ const Overlay = () => {
     window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('storage', onStorage);
-      if (channel) channel.close();
+      stopFeed();
     };
   }, []);
 
