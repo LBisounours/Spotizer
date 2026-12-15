@@ -224,6 +224,7 @@ const musicDatabase = [
 { id: 171, title: "Ma Famille", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "2:53", cover: "Musique/Images/font171.png", audioUrl: "Musique/Musique171.mp3", genre: "IA" },
 { id: 172, title: "Gardien des Océans", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "2:44", cover: "Musique/Images/font172.png", audioUrl: "Musique/Musique172.mp3", genre: "IA" },
 { id: 173, title: "L'héritage de l'enclume", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "3:16", cover: "Musique/Images/font173.png", audioUrl: "Musique/Musique173.mp3", genre: "IA" },
+{ id: 174, title: "Le Coeur de Konoha", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "3:23", cover: "Musique/Images/font174.png", audioUrl: "Musique/Musique174.mp3", genre: "IA" },
 ];
 
 const soundDatabase = [
