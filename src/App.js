@@ -177,6 +177,7 @@ const musicDatabase = [
 { id: 13, title: "Sur tes pas", artist: "Wakfu", album: "Le_Bisounours_", duration: "4:01", cover: "Musique/Images/font13.png", audioUrl: "Musique/Musique13.mp3", genre: "Soundtrack" },
 { id: 75, title: "Hardware Store", artist: "Weird Al Yankovic", album: "Le_Bisounours_", duration: "3:44", cover: "Musique/Images/font75.png", audioUrl: "Musique/Musique75.mp3", genre: "Comedy" },
 { id: 23, title: "Épisode III - Les mains libres", artist: "Yuzmv", album: "Le_Bisounours_", duration: "3:40", cover: "Musique/Images/font23.png", audioUrl: "Musique/Musique23.mp3", genre: "Rap" },
+{ id: 174, title: "Clair Obscur", artist: "Rutra", album: "Le_Bisounours_", duration: "3:00", cover: "Musique/Images/font174.png", audioUrl: "Musique/Musique174.mp3", genre: "Rap" },
 { id: 132, title: "Tourner la page", artist: "Zaho", album: "Le_Bisounours_", duration: "4:26", cover: "Musique/Images/font132.png", audioUrl: "Musique/Musique132.mp3", genre: "Pop" },
 { id: 109, title: "Réplique Culte", artist: "French Fuse", album: "Le_Bisounours_", duration: "3:16", cover: "Musique/Images/font109.png", audioUrl: "Musique/Musique109.mp3", genre: "Remix" },
 { id: 110, title: "Harry Potter", artist: "French Fuse", album: "Le_Bisounours_", duration: "3:41", cover: "Musique/Images/font109.png", audioUrl: "Musique/Musique110.mp3", genre: "Remix" },
@@ -225,6 +226,7 @@ const musicDatabase = [
 { id: 172, title: "Gardien des Océans", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "2:44", cover: "Musique/Images/font172.png", audioUrl: "Musique/Musique172.mp3", genre: "IA" },
 { id: 173, title: "L'héritage de l'enclume", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "3:16", cover: "Musique/Images/font173.png", audioUrl: "Musique/Musique173.mp3", genre: "IA" },
 { id: 174, title: "Le Coeur de Konoha", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "3:23", cover: "Musique/Images/font174.png", audioUrl: "Musique/Musique174.mp3", genre: "IA" },
+{ id: 176, title: "Guerre à Konoha", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "3:23", cover: "Musique/Images/font176.png", audioUrl: "Musique/Musique176.mp3", genre: "IA" },
 ];
 
 const soundDatabase = [
