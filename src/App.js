@@ -227,6 +227,7 @@ const musicDatabase = [
 { id: 173, title: "L'héritage de l'enclume", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "3:16", cover: "Musique/Images/font173.png", audioUrl: "Musique/Musique173.mp3", genre: "IA" },
 { id: 174, title: "Le Coeur de Konoha", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "3:23", cover: "Musique/Images/font174.png", audioUrl: "Musique/Musique174.mp3", genre: "IA" },
 { id: 176, title: "Guerre à Konoha", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "3:02", cover: "Musique/Images/font176.png", audioUrl: "Musique/Musique176.mp3", genre: "IA" },
+{ id: 177, title: "Un monde en paix", artist: "Le_Bisounours_", album: "Le_Bisounours_", duration: "3:02", cover: "Musique/Images/font177.png", audioUrl: "Musique/Musique177.mp3", genre: "IA" },
 ];
 
 const soundDatabase = [
